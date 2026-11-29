@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Wrapper for nvim so :refresh can restart it in the same terminal (Neovim 0.11 has no
+# built-in :restart). Linked as ~/.local/bin/nvim, which comes before /usr/bin in PATH.
+#
+# :refresh saves the layout to a session file and quits with exit code 75. This loop sees
+# 75 and starts nvim again on that session. :versions does the same with a "version" file
+# instead: the NVIM_APPNAME to start (an older release of the config, or "latest") and the
+# file to open. Every other exit passes straight through.
+self=$(readlink -f "${BASH_SOURCE[0]}")
+real=
+IFS=: read -ra dirs <<< "$PATH"
+for d in "${dirs[@]}"; do
+  c="$d/nvim"
+  if [[ -x $c && $(readlink -f "$c") != "$self" ]]; then real=$c; break; fi
+done
+[[ -n $real ]] || { echo "nvim wrapper: no real nvim found in PATH" >&2; exit 127; }
+
+# Only an interactive terminal session can restart. --embed, --headless, pipes and so on
+# run the real nvim directly.
+for a in "$@"; do
+  case $a in --embed|--headless|--api-info|--version|-v|-h|--help|-es|-Es|--clean) exec "$real" "$@" ;; esac
+done
+[[ -t 0 && -t 1 ]] || exec "$real" "$@"
+
+session="${XDG_STATE_HOME:-$HOME/.local/state}/nvim/refresh/session.vim"
+version="${XDG_STATE_HOME:-$HOME/.local/state}/nvim/refresh/version"
+export NVIM_REFRESH_WRAPPER=1
+args=("$@")
+while :; do
+  "$real" "${args[@]}"
+  rc=$?
+  if [[ $rc -eq 75 && -f $version ]]; then
+    { read -r app; read -r file; } < "$version"
+    rm -f "$version"
+    unset NVIM_REFRESHED
+    if [[ -z $app || $app == latest ]]; then unset NVIM_APPNAME; else export NVIM_APPNAME=$app; fi
+    if [[ -n $file ]]; then args=("$file"); else args=(); fi
+    continue
+  fi
+  if [[ $rc -eq 75 && -f $session ]]; then
+    export NVIM_REFRESHED=1
+    args=(-S "$session")
+    continue
+  fi
+  exit $rc
+done

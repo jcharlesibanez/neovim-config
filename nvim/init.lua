@@ -265,6 +265,11 @@ require("dreamcore.workbench").setup()
 require("dreamcore.folds").setup()
 require("dreamcore.toast").setup()
 require("dreamcore.studymode").setup()
+require("dreamcore.focus").setup() -- :focus: just the code, a breathing λ Pomodoro timer
+require("dreamcore.commands").setup() -- :commands lists everything this config adds
+require("dreamcore.refresh").setup() -- :refresh restarts in place with the latest config; auto-update
+require("dreamcore.cppsemi").setup() -- class/struct/union/enum bodies close with `};` by themselves
 require("dreamcore.deletepreview").setup()
 require("dreamcore.asmr").setup()
 require("dreamcore.music").setup()
+require("dreamcore.intro").setup() -- v3 Lambda's 2-second intro (vim.g.lambda_intro = false turns it off)

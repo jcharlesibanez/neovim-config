@@ -92,6 +92,8 @@ local function on_key(_, typed)
   play(kind)
 end
 
+function M.profile() return profile end -- nil when off (used by :focus)
+
 function M.set(arg)
   arg = vim.trim(arg or '')
   if arg == 'off' or arg == '0' then

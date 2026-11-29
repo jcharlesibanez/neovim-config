@@ -166,7 +166,7 @@ function M.hop_files()
 end
 
 -- Each major version has a name: v2.2.2 is "v2.2.2 Delta". Add new majors here.
-M.codenames = { [2] = 'Delta' }
+M.codenames = { [2] = 'Delta', [3] = 'Lambda' }
 
 -- Version of this config, from git tags (vX.Y.Z) plus the major's name. Between releases
 -- git describe says e.g. "v2.0.0-3-gabc1234" (3 commits after v2.0.0); show that as
@@ -214,7 +214,7 @@ function M.upgrade()
         if after == before then
           say('Already on the latest version: ' .. after .. '.' .. note, 3000)
         else
-          say('Updated ' .. before .. ' → ' .. after .. '. Restart Neovim to apply.' .. note, 5000)
+          say('Updated ' .. before .. ' → ' .. after .. '. :refresh to apply.' .. note, 5000)
         end
       end)
     end)

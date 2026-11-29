@@ -32,6 +32,14 @@ local function mix(color, amount) -- amount 0 = backdrop, 1 = full color
   return ('#%06x'):format(out)
 end
 
+-- Something docked in the bottom right (the tutor) can move the corner left: M.edge() returns
+-- the column toasts should end at, or nil for the screen's right edge.
+M.edge = nil
+local function right_edge()
+  local ok, e = pcall(function() return M.edge and M.edge() end)
+  return (ok and e) or vim.o.columns
+end
+
 local function bottom_row() return math.max(0, vim.o.lines - vim.o.cmdheight - (vim.o.laststatus > 0 and 1 or 0) - 1) end
 
 local function is_toast(win)
@@ -53,7 +61,7 @@ local function base_row()
         local col = type(cfg.col) == 'table' and cfg.col[false] or cfg.col
         local bottom = top + cfg.height - 1 + border
         local right = col + cfg.width + border
-        if right >= vim.o.columns - 3 and top <= row and bottom >= row then
+        if right >= right_edge() - 3 and col < right_edge() and top <= row and bottom >= row then
           row, moved = top - 1, true
         end
       end
@@ -84,7 +92,7 @@ function M.reflow()
     local text = text_of(t)
     local width = vim.fn.strdisplaywidth(text)
     local cfg = {
-      relative = 'editor', row = math.max(0, row), col = math.max(0, vim.o.columns - width - 1),
+      relative = 'editor', row = math.max(0, row), col = math.max(0, right_edge() - width - 1),
       width = width, height = 1, style = 'minimal', focusable = false, zindex = 160, border = 'none',
     }
     if t.win and vim.api.nvim_win_is_valid(t.win) then

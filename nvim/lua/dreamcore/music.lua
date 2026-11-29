@@ -152,6 +152,8 @@ local function play_uri(uri)
   end)
 end
 
+function M.active() return active end -- used by :focus
+
 function M.command(arg)
   arg = vim.trim(arg or '')
   if vim.fn.has('mac') == 0 then
