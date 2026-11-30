@@ -8,6 +8,11 @@ return {
     input = { enabled = true },
     notifier = { enabled = true, timeout = 2600 },
     explorer = { enabled = true, replace_netrw = true, trash = true },
+    -- LaTeX preview (dreamcore/latex.lua): draw the whole page. snacks' default trims the white
+    -- margins off PDFs, which leaves a narrow strip with the text jammed into its corner.
+    image = { convert = { magick = {
+      pdf = { "-density", 192, "{src}[{page}]", "-background", "white", "-alpha", "remove" },
+    } } },
     lazygit = { enabled = true }, -- <leader>gg / :lazygit — git in a floating window (q to close)
     picker = {
       enabled = true,
