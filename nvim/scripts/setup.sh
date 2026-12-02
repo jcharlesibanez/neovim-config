@@ -38,7 +38,8 @@ bash "$here/logo/install.sh"
 
 # 4. what's missing
 missing=()
-command -v ghostty >/dev/null || [[ -d /Applications/Ghostty.app ]] || missing+=("Ghostty (ghostty.org/download): λambda only runs in Ghostty")
+command -v ghostty >/dev/null || [[ -d /Applications/Ghostty.app ]] || command -v kitty >/dev/null \
+  || missing+=("Ghostty or kitty for images (intro, LaTeX preview, Codex logo): ghostty.org/download or sw.kovidgoyal.net/kitty")
 if $mac; then
   { command -v clang++ >/dev/null && command -v lldb >/dev/null; } || missing+=("clang + lldb for the memory diagram: xcode-select --install")
   command -v ollama >/dev/null || [[ -d /Applications/Ollama.app ]] || missing+=("Ollama for the tutor: brew install ollama, then in Neovim /tutor download")

@@ -69,7 +69,10 @@ end
 -- in a split on the right instead of in Skim. iTerm2 can't, so it keeps using Skim.
 
 function M.inline_supported()
-  return vim.env.TERM_PROGRAM == 'ghostty' or vim.env.KITTY_WINDOW_ID ~= nil or vim.env.SNACKS_GHOSTTY == 'true'
+  local env = vim.env
+  return env.TERM_PROGRAM == 'ghostty' or env.TERM == 'xterm-ghostty' or env.GHOSTTY_RESOURCES_DIR ~= nil
+    or env.SNACKS_GHOSTTY == 'true'
+    or env.KITTY_WINDOW_ID ~= nil or env.TERM == 'xterm-kitty' or env.SNACKS_KITTY == 'true'
 end
 
 local preview = { buf = nil, win = nil, pdf = nil, page = 1, pages = 1, copy = nil, n = 0 }

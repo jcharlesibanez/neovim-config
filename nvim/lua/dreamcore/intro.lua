@@ -4,11 +4,11 @@
 -- :Lambda plays it again.
 --
 -- Three versions:
---   * not Ghostty: the config doesn't open; see M.lock below.
---   * Ghostty: the real thing. Your editor text fades out, leaving Ghostty's own
---     frosted background (the desktop behind it, blurred), and a pre-rendered animation
+--   * not Ghostty or kitty: no intro; the editor just opens.
+--   * Ghostty / kitty: the real thing. Your editor text fades out, leaving the terminal's own
+--     background (in Ghostty, the desktop behind it, blurred), and a pre-rendered animation
 --     (assets/lambda, made by scripts/lambda_intro/render.py) plays over it as images.
---   * Ghostty that can't show images here (e.g. over ssh): the same idea drawn with characters. The screen is treated as
+--   * Ghostty / kitty that can't show images here (e.g. over ssh): the same idea drawn with characters. The screen is treated as
 --     pixels, two per cell (the top and bottom half of '▀', each with its own color); the
 --     frost is a Gaussian blur of how bright each cell was (read with nvim__inspect_cell);
 --     the letters are a distance field around the pen path, shaded like a glass tube and
@@ -839,80 +839,17 @@ local function play_pixels()
   return true
 end
 
--- ------------------------------------------------------------------------- not Ghostty
--- Any other terminal gets one line, centered, in the neon red of the window borders, on
--- black (only Ghostty here is see-through, so elsewhere the backdrop is plain black).
-local MSG = 'get ghostty brother.'
-local MSG_RED = '#ff1a3a'
-local MSG_IN, MSG_HOLD, MSG_OUT = 400, 2000, 500 -- ms
-
-local function in_ghostty()
-  return vim.env.TERM_PROGRAM == 'ghostty' or vim.env.TERM == 'xterm-ghostty'
-    or vim.env.GHOSTTY_RESOURCES_DIR ~= nil or vim.env.SNACKS_GHOSTTY == 'true'
-end
-
-local function play_message()
-  local cols, rows = vim.o.columns, vim.o.lines - vim.o.cmdheight
-  if cols < #MSG + 2 or rows < 3 then return end
-  api.nvim_set_hl(0, 'LambdaMsgBg', { bg = '#000000', ctermbg = 0 })
-  local lines = {}
-  for r = 1, rows do lines[r] = '' end
-  local row = floor((rows - 1) / 2)
-  local col = floor((cols - #MSG) / 2)
-  lines[row + 1] = (' '):rep(col) .. MSG
-  local buf = api.nvim_create_buf(false, true)
-  vim.bo[buf].bufhidden = 'wipe'
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  local ns = api.nvim_create_namespace('lambda_intro')
-  api.nvim_buf_set_extmark(buf, ns, row, col, { end_col = col + #MSG, hl_group = 'LambdaMsg' })
-  local function text(t) -- fade the red up from the black and back down
-    api.nvim_set_hl(0, 'LambdaMsg', { fg = hexcolor(mix_rgb(0x000000, tonumber(MSG_RED:sub(2), 16), t)),
-      bg = '#000000', bold = true, ctermfg = t > 0.5 and 196 or 0, ctermbg = 0 })
-  end
-  text(0)
-  local ok, win = pcall(api.nvim_open_win, buf, false, {
-    relative = 'editor', row = 0, col = 0, width = cols, height = rows,
-    style = 'minimal', focusable = false, zindex = 300, noautocmd = true, border = 'none',
-  })
-  if not ok then return end
-  vim.wo[win].winhighlight = 'Normal:LambdaMsgBg,NormalFloat:LambdaMsgBg,EndOfBuffer:LambdaMsgBg'
-  playing = win
-  local total = MSG_IN + MSG_HOLD + MSG_OUT
-  local start = vim.uv.now()
-  local timer = vim.uv.new_timer()
-  local key_ns
-  local done = false
-  local function stop()
-    if done then return end
-    done = true
-    playing = nil
-    timer:stop()
-    timer:close()
-    if key_ns then vim.on_key(nil, key_ns) end
-    pcall(api.nvim_win_close, win, true)
-    show_cursor()
-    vim.schedule(function() pcall(vim.cmd, 'redraw!') end)
-  end
-  key_ns = vim.on_key(function(_, typed) if is_skip_key(typed) then vim.schedule(stop) end end)
-  timer:start(0, TICK, vim.schedule_wrap(function()
-    if done or not api.nvim_win_is_valid(win) then return stop() end
-    local t = vim.uv.now() - start
-    if t >= total then return stop() end
-    if t < MSG_IN then text(ease_out(t / MSG_IN))
-    elseif t < MSG_IN + MSG_HOLD then text(1)
-    else text(1 - ease_in_out((t - MSG_IN - MSG_HOLD) / MSG_OUT)) end
-  end))
-  return true
+-- ------------------------------------------------------------------------- terminal
+-- The intro needs Ghostty or kitty (the kitty graphics protocol); anywhere else it's skipped.
+local function supported_terminal()
+  return require('dreamcore.latex').inline_supported()
 end
 
 local pending = false
 function M.play()
   if playing or pending or #api.nvim_list_uis() == 0 then return end
+  if not supported_terminal() then return end
   hide_cursor() -- right away, before anything can move it
-  if not in_ghostty() then
-    if not play_message() then show_cursor() end
-    return
-  end
   pending = true
   images_supported(function(yes)
     pending = false
@@ -922,88 +859,8 @@ function M.play()
   end)
 end
 
--- ------------------------------------------------------------------------- Ghostty only
--- Outside Ghostty the config doesn't open at all: the screen stays black with "get ghostty
--- brother." in the middle until you quit (q, Esc or Ctrl+C); every other key is ignored. It's a wall, not security:
--- `nvim --clean` skips the whole config, and LAMBDA_ANY_TERMINAL=1 lets this one through.
--- Runs without a screen (scripts, `nvim --headless`) aren't affected.
-function M.lock()
-  if #api.nvim_list_uis() == 0 then return end
-  local cols, rows = vim.o.columns, vim.o.lines - vim.o.cmdheight
-  api.nvim_set_hl(0, 'LambdaMsgBg', { bg = '#000000', ctermbg = 0 })
-  api.nvim_set_hl(0, 'LambdaMsg', { fg = MSG_RED, bg = '#000000', bold = true, ctermfg = 196, ctermbg = 0 })
-  api.nvim_set_hl(0, 'LambdaMsgLink', { fg = '#8b949e', bg = '#000000', underline = true, ctermfg = 245, ctermbg = 0 })
-  api.nvim_set_hl(0, 'LambdaMsgHint', { fg = '#3a3a3a', bg = '#000000', ctermfg = 237, ctermbg = 0 })
-  local link = 'https://ghostty.org/download'
-  local hint = 'q to quit'
-  local row = floor((rows - 3) / 2) -- the message, the link two lines below, the hint two below that
-  local lines = {}
-  for r = 1, rows do lines[r] = '' end
-  local ns = api.nvim_create_namespace('lambda_lock')
-  local marks = {}
-  local function center(r, text, hl)
-    if r + 1 > rows then return end
-    local c = max(0, floor((cols - #text) / 2))
-    lines[r + 1] = (' '):rep(c) .. text
-    marks[#marks + 1] = { r, c, c + #text, hl }
-  end
-  center(row, MSG, 'LambdaMsg')
-  center(row + 2, link, 'LambdaMsgLink')
-  center(row + 4, hint, 'LambdaMsgHint')
-  local buf = api.nvim_create_buf(false, true)
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  for _, m in ipairs(marks) do
-    -- the link is a real terminal hyperlink too (OSC 8), for terminals that open those on click
-    api.nvim_buf_set_extmark(buf, ns, m[1], m[2], { end_col = m[3], hl_group = m[4], url = m[4] == 'LambdaMsgLink' and link or nil })
-  end
-  local link_mark = marks[2] -- {row, start col, end col}: where a click opens the page
-  local win
-  local function open()
-    win = api.nvim_open_win(buf, true, {
-      relative = 'editor', row = 0, col = 0, width = vim.o.columns, height = vim.o.lines - vim.o.cmdheight,
-      style = 'minimal', zindex = 1000, border = 'none',
-    })
-    vim.wo[win].winhighlight = 'Normal:LambdaMsgBg,NormalFloat:LambdaMsgBg,EndOfBuffer:LambdaMsgBg'
-  end
-  vim.bo[buf].bufhidden = 'hide'
-  open()
-  hide_cursor()
-  -- Every key and click is swallowed before Neovim sees it (an on_key handler that returns
-  -- ""), except q, Esc and Ctrl+C, which quit.
-  -- A click on the link opens the download page in your browser.
-  vim.on_key(function(_, typed)
-    if typed == 'q' or typed == '\27' or typed == '\3' then vim.schedule(function() vim.cmd('qa!') end) end
-    if typed and typed ~= '' and vim.fn.keytrans(typed) == '<LeftMouse>' then
-      local m = vim.fn.getmousepos()
-      local r, c = m.screenrow - 1, m.screencol - 1
-      if link_mark and r == link_mark[1] and c >= link_mark[2] and c < link_mark[3] then
-        vim.schedule(function() pcall(vim.ui.open, link) end)
-      end
-    end
-    return ''
-  end, api.nvim_create_namespace('lambda_lock_keys'))
-  -- if anything closes the wall or takes focus anyway, it comes straight back
-  local group = api.nvim_create_augroup('lambda_lock', { clear = true })
-  api.nvim_create_autocmd({ 'WinEnter', 'WinClosed', 'BufEnter' }, { group = group, callback = function()
-    vim.schedule(function()
-      if not api.nvim_win_is_valid(win) then open() end
-      if api.nvim_get_current_win() ~= win then api.nvim_set_current_win(win) end
-    end)
-  end })
-  api.nvim_create_autocmd('VimResized', { group = group, callback = function()
-    if api.nvim_win_is_valid(win) then
-      api.nvim_win_set_config(win, { relative = 'editor', row = 0, col = 0, width = vim.o.columns, height = vim.o.lines - vim.o.cmdheight })
-    end
-  end })
-end
-
 function M.setup()
-  if not in_ghostty() and vim.env.LAMBDA_ANY_TERMINAL ~= '1' then
-    if vim.v.vim_did_enter == 1 then vim.schedule(M.lock)
-    else api.nvim_create_autocmd('UIEnter', { once = true, callback = function() vim.defer_fn(M.lock, 30) end }) end
-    return
-  end
+  if not supported_terminal() then return end
   api.nvim_create_user_command('Lambda', M.play, { desc = 'Play the λambda intro' })
   -- Off by choice, or this start is a :refresh (no intro when you're just reloading).
   if vim.g.lambda_intro == false or vim.env.NVIM_REFRESHED == '1' then return end
