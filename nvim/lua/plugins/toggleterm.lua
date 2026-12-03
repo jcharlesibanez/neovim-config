@@ -9,6 +9,8 @@ return {
       shading_factor = 2,
       start_in_insert = true,
       persist_size = true,
+      -- Red border like every other float (toggleterm's default is the plain text color).
+      highlights = { NormalFloat = { link = "Normal" }, FloatBorder = { link = "FloatBorder" } },
       float_opts = {
         border = "single",
         width = function() return math.floor(vim.o.columns * 0.82) end,
