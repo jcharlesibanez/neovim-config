@@ -272,4 +272,4 @@ require("dreamcore.cppsemi").setup() -- class/struct/union/enum bodies close wit
 require("dreamcore.deletepreview").setup()
 require("dreamcore.asmr").setup()
 require("dreamcore.music").setup()
-require("dreamcore.intro").setup() -- v3 Lambda's 2-second intro (vim.g.lambda_intro = false turns it off)
+require("dreamcore.intro").setup() -- :Lambda plays the 2-second intro (vim.g.lambda_intro = true plays it on startup)

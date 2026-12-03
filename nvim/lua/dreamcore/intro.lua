@@ -1,7 +1,7 @@
 -- v3 Lambda's startup animation, after Apple's liquid-glass "welcome": "λambda" is written
 -- across the screen in one stroke of clear glass, catches a glint, and melts away.
--- Any key skips it (mouse movement doesn't). vim.g.lambda_intro = false turns it off;
--- :Lambda plays it again.
+-- Any key skips it (mouse movement doesn't). It no longer plays on startup by default:
+-- :Lambda plays it, and vim.g.lambda_intro = true brings back the startup intro.
 --
 -- Three versions:
 --   * not Ghostty or kitty: no intro; the editor just opens.
@@ -862,8 +862,8 @@ end
 function M.setup()
   if not supported_terminal() then return end
   api.nvim_create_user_command('Lambda', M.play, { desc = 'Play the λambda intro' })
-  -- Off by choice, or this start is a :refresh (no intro when you're just reloading).
-  if vim.g.lambda_intro == false or vim.env.NVIM_REFRESHED == '1' then return end
+  -- Off unless asked for, or this start is a :refresh (no intro when you're just reloading).
+  if vim.g.lambda_intro ~= true or vim.env.NVIM_REFRESHED == '1' then return end
   if vim.v.vim_did_enter == 1 then
     vim.schedule(M.play)
   else
