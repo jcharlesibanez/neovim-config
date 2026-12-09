@@ -133,15 +133,31 @@ function M.open(win, directory, opts)
     draw()
   end
 
-  local function move(dx, dy)
-    local slot = (selected - 1) % page_size
-    local col = math.min(columns - 1, math.max(0, slot % columns + dx * vim.v.count1))
-    local row = math.min(rows - 1, math.max(0, math.floor(slot / columns) + dy * vim.v.count1))
-    local target = selected - slot + row * columns + col
-    if folders[target] then
+  local function select(target)
+    if folders[target] and target ~= selected then
       selected = target
       draw()
     end
+  end
+
+  local function move_horizontal(direction)
+    local first = selected - (selected - 1) % page_size
+    local last = math.min(first + page_size - 1, #folders)
+    local bottom = first + columns
+    local order = {}
+    -- Cross the top row left to right, then follow the bottom row back.
+    for index = first, math.min(bottom - 1, last) do order[#order + 1] = index end
+    for index = last, bottom, -1 do order[#order + 1] = index end
+    local position = vim.fn.index(order, selected)
+    if position >= 0 then
+      select(order[(position + direction * vim.v.count1) % #order + 1])
+    end
+  end
+
+  local function move_vertical(direction)
+    local row = math.floor((selected - 1) % page_size / columns)
+    local target_row = math.min(rows - 1, math.max(0, row + direction * vim.v.count1))
+    select(selected + (target_row - row) * columns)
   end
 
   local function turn_page(direction)
@@ -160,10 +176,10 @@ function M.open(win, directory, opts)
       fn()
     end, { buffer = buf, nowait = true, desc = desc })
   end
-  map('h', function() move(-1, 0) end, 'Select folder to the left')
-  map('j', function() move(0, 1) end, 'Select folder below')
-  map('k', function() move(0, -1) end, 'Select folder above')
-  map('l', function() move(1, 0) end, 'Select folder to the right')
+  map('h', function() move_horizontal(-1) end, 'Select previous folder')
+  map('j', function() move_vertical(1) end, 'Select folder below')
+  map('k', function() move_vertical(-1) end, 'Select folder above')
+  map('l', function() move_horizontal(1) end, 'Select next folder')
   map('<C-h>', function() turn_page(-1) end, 'Previous six folders')
   map('<C-l>', function() turn_page(1) end, 'Next six folders')
   map('<CR>', function()
