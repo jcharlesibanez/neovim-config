@@ -1,25 +1,7 @@
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
--- Consume a directory arg before explorer plugins turn it into a directory browser.
-if vim.fn.argc() == 1 and vim.fn.isdirectory(vim.fn.argv(0)) == 1 then
-  local directory = vim.fn.fnamemodify(vim.fn.argv(0), ":p")
-  vim.cmd.cd(vim.fn.fnameescape(directory))
-  vim.cmd("argdelete *")
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    local name = vim.api.nvim_buf_get_name(buf)
-    if name ~= "" and vim.fn.isdirectory(name) == 1 and not vim.bo[buf].modified then
-      vim.api.nvim_buf_delete(buf, { force = false })
-    end
-  end
-  -- `nvim .` / `nvim some/folder`: open the file explorer with the cursor in it.
-  vim.api.nvim_create_autocmd("VimEnter", {
-    once = true,
-    callback = function()
-      vim.schedule(function() Snacks.explorer({ cwd = vim.fn.getcwd() }) end)
-    end,
-  })
-end
+require("dreamcore.startup").setup()
 
 -- A comfortable, mouse-friendly editing baseline.
 vim.opt.termguicolors = true
