@@ -141,17 +141,11 @@ function M.open(win, directory, opts)
   end
 
   local function move_horizontal(direction)
-    local first = selected - (selected - 1) % page_size
-    local last = math.min(first + page_size - 1, #folders)
-    local bottom = first + columns
-    local order = {}
-    -- Cross the top row left to right, then follow the bottom row back.
-    for index = first, math.min(bottom - 1, last) do order[#order + 1] = index end
-    for index = last, bottom, -1 do order[#order + 1] = index end
-    local position = vim.fn.index(order, selected)
-    if position >= 0 then
-      select(order[(position + direction * vim.v.count1) % #order + 1])
-    end
+    if #folders == 0 then return end
+    local slot = (selected - 1) % page_size
+    local first = selected - slot
+    local count = math.min(page_size, #folders - first + 1)
+    select(first + (slot + direction * vim.v.count1) % count)
   end
 
   local function move_vertical(direction)
