@@ -870,7 +870,17 @@ local function play_next(session)
       return M.stop()
     end
     player.playing = item
-    if item.chapter == state.chapter and not state.pending then show_verse((item.basmala or (item.chapter == 1 and item.verse == 1)) and 0 or item.verse) end
+    if item.chapter == state.chapter and not state.pending then
+      if item.chapter == 1 and item.verse == 1 then
+        -- Al-Fatihah's basmala: show the header too, but the cursor stays on verse 1, so j/k
+        -- count from 1:1 (from the header, j would recite 1:1 again)
+        show_verse(0)
+        local win = vim.fn.bufwinid(state.buf)
+        if win ~= -1 and state.starts[1] then vim.api.nvim_win_set_cursor(win, { state.starts[1], 0 }) end
+      else
+        show_verse(item.basmala and 0 or item.verse)
+      end
+    end
     refresh_marks()
     status(item.basmala and ("▶ %s · basmala"):format(load().chapters[item.chapter].name)
       or ("▶ %d:%d   " .. RECITER .. "   ␣ pause · s stop"):format(item.chapter, item.verse))
