@@ -64,6 +64,7 @@ struct Job: Codable {
   var frame: Double? = nil          // alpha of a rounded border around the whole image (a card)
   var fill: String? = nil           // colour filling that card
   var radius: Double? = 18
+  var vcenter: Bool? = false        // centre the blocks vertically in the (minRows-tall) image
 }
 
 func color(_ hex: String, _ alpha: Double = 1) -> NSColor {
@@ -195,6 +196,7 @@ for job in jobs {
   let content = tallest + (job.padTop ?? 0) + (job.padBottom ?? 0)
   let rows = max(job.minRows ?? 1, Int(ceil(content / job.cellH)))
   let W = Int(job.width), H = Int(Double(rows) * job.cellH)
+  let vshift = (job.vcenter ?? false) ? max(0, (Double(H) - tallest) / 2 - (job.padTop ?? 0)) : 0
 
   guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: W, pixelsHigh: H, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -216,7 +218,7 @@ for job in jobs {
   }
   for (i, t) in texts.enumerated() {
     let b = job.blocks[i]
-    let rect = NSRect(x: b.x, y: (job.padTop ?? 0) + tops[i], width: b.width, height: heights[i] + 50)
+    let rect = NSRect(x: b.x, y: (job.padTop ?? 0) + vshift + tops[i], width: b.width, height: heights[i] + 50)
     t.draw(with: rect, options: opts)
   }
   grid?(job.padTop ?? 0)

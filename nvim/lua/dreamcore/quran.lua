@@ -264,11 +264,11 @@ local IMG_BASE = 0x510000 -- image numbers: IMG_BASE + chapter * 1000 + verse (v
 local ns_img = vim.api.nvim_create_namespace("quran_img")
 state.images = {} -- { row = first buffer row, id, path, cols, rows }
 
-local function layout(W, cw, ch)
+local function layout(W, cw, ch, H)
   if not cw then cw, ch = img.cell() end
   local margin = 4
   local cols = W - margin * 2
-  return { cw = cw, ch = ch, margin = margin, cols = cols, W = W,
+  return { cw = cw, ch = ch, margin = margin, cols = cols, W = W, H = H,
     px = math.floor(cols * cw), full_px = math.floor((W - 2) * cw) }
 end
 
@@ -279,11 +279,17 @@ end
 local PAGE_FONT_URL = "https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p%d.woff2"
 local PAGE_FONT_DIR = vim.fn.stdpath("cache") .. "/quran/qcf2"
 local function page_font(p) return ("%s/p%d.woff2"):format(PAGE_FONT_DIR, p) end
+-- After a surah's last verse the page scrolls on by one window's height, to the word Allah alone
+-- in the middle of it: ٱللَّهُ as it opens 2:255 (page 42), in the same calligraphy as the verses.
+local END_PAGE = 42
+local function end_glyph() return vim.split(load().verses[2][255].g, " ")[1] end
+local function end_path(dir, L) return ("%s/end_%d.png"):format(dir, L.H) end
 
 local font_waiters = {}
 -- cb(true) once every page font surah c needs is on disk; cb(false) if any couldn't be fetched.
 local function with_page_fonts(c, cb)
   local need, seen = {}, {}
+  if not vim.uv.fs_stat(page_font(END_PAGE)) then seen[END_PAGE] = true; need[1] = END_PAGE end
   for _, verse in ipairs(load().verses[c]) do
     local p = verse.gp
     if p and not seen[p] and not vim.uv.fs_stat(page_font(p)) then seen[p] = true; need[#need + 1] = p end
@@ -366,13 +372,22 @@ function jobs_for(c, L, dir, glyphs)
       },
     }
   end
+  if L.H then
+    local fit = { out = end_path(dir, L), width = L.full_px, cellH = L.ch, minRows = L.H, vcenter = true }
+    fit.blocks = { glyphs
+      and { text = end_glyph(), font = ("QCF2%03d"):format(END_PAGE), fontFile = page_font(END_PAGE),
+        size = ars * st.glyph_scale, x = 0, width = L.full_px, color = st.color, rtl = true, align = "center" }
+      or { text = "ٱللَّهُ", font = st.ar_font, size = ars, x = 0, width = L.full_px, color = st.color,
+        rtl = true, align = "center" } }
+    jobs[#jobs + 1] = fit
+  end
   return jobs
 end
 
 -- Typeset chapter `c` for a W-column window with the given cell size, without drawing it:
 -- cb({ { path, col, row, cols, rows }, ... }, total_rows). Used for previews made off-screen.
-function M.preview(c, W, cw, ch, cb)
-  local L = layout(W, cw, ch)
+function M.preview(c, W, cw, ch, cb, H)
+  local L = layout(W, cw, ch, H)
   typeset_chapter(c, L, function(rows, dir)
     if not rows then return cb(nil) end
     local out, row = {}, 0
@@ -383,6 +398,11 @@ function M.preview(c, W, cw, ch, cb)
       local p = ("%s/%03d_%03d.png"):format(dir, c, v)
       out[#out + 1] = { p, L.margin, row, L.cols, rows[p] }
       row = row + rows[p] + 1
+    end
+    local ep = L.H and end_path(dir, L)
+    if ep and rows[ep] then
+      out[#out + 1] = { ep, 1, row, L.W - 2, rows[ep] }
+      row = row + rows[ep]
     end
     cb(out, row)
   end)
@@ -434,6 +454,11 @@ local function render_images(c, L, dir, rows)
     state.starts[v] = first
     for r = first, first + n - 1 do state.rows[r] = v end
     lines[#lines + 1] = ""
+  end
+  state.end_first = nil
+  local ep = L.H and end_path(dir, L)
+  if ep and rows[ep] then
+    state.end_first = add_image(IMG_BASE + c * 1000 + 999, ep, 1, L.W - 2, rows[ep], "")
   end
   vim.bo[buf].modifiable = true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
@@ -537,7 +562,8 @@ local function render(cb)
   end
   if not img.supported() then return text() end
   local win = vim.fn.bufwinid(buf)
-  local L = layout(win ~= -1 and vim.api.nvim_win_get_width(win) or vim.o.columns)
+  local L = layout(win ~= -1 and vim.api.nvim_win_get_width(win) or vim.o.columns, nil, nil,
+    win ~= -1 and vim.api.nvim_win_get_height(win) or (vim.o.lines - 2))
   local token = {}
   state.token = token
   local done = false
@@ -570,6 +596,11 @@ local function render(cb)
   end)
 end
 
+-- first line after verse v: the next verse, or after the last one the closing Allah (or the end)
+local function next_start(v)
+  return state.starts[v + 1] or state.end_first or (vim.api.nvim_buf_line_count(state.buf) + 1)
+end
+
 local function verse_at(row)
   -- blank rows between verses belong to the verse above
   for r = row, 1, -1 do
@@ -582,7 +613,7 @@ local function highlight_block(group, v, id)
   local buf = state.buf
   if not v or not state.starts[v] then return end
   local s = state.starts[v]
-  local e = (state.starts[v + 1] or (vim.api.nvim_buf_line_count(buf) + 1)) - 2
+  local e = next_start(v) - 2
   return vim.api.nvim_buf_set_extmark(buf, ns_cur, s - 1, 0, {
     id = id, end_row = e, end_col = 0, hl_group = group, hl_eol = true, priority = group == "QuranPlaying" and 20 or 10,
   })
@@ -595,7 +626,7 @@ local function draw_bookmarks()
   for _, b in ipairs(get_store().bookmarks) do
     local s = b.chapter == state.chapter and state.starts[b.verse]
     if s then
-      local e = (state.starts[b.verse + 1] or (vim.api.nvim_buf_line_count(buf) + 1)) - 2
+      local e = next_start(b.verse) - 2
       for r = s, math.max(s, e) do
         vim.api.nvim_buf_set_extmark(buf, ns_bm, r - 1, 0, {
           virt_text = { { "▌", "QuranBookmark" } }, virt_text_win_col = 1, priority = 200 })
@@ -659,7 +690,7 @@ local function center_verse(win, v)
   vim.api.nvim_win_set_cursor(win, { s, 0 })
   vim.api.nvim_win_call(win, function()
     local n = vim.api.nvim_buf_line_count(0)
-    local e = v == 0 and (state.starts[1] or 1) - 1 or (state.starts[v + 1] or n + 1) - 1
+    local e = v == 0 and (state.starts[1] or 1) - 1 or next_start(v) - 1
     local h = vim.api.nvim_win_get_height(0)
     local top
     if e - s + 1 >= h then top = s
@@ -675,13 +706,14 @@ local function goto_verse(v)
   center_verse(win, v)
 end
 
-local function show_chapter(n, v)
+local function show_chapter(n, v, after)
   state.chapter = math.max(1, math.min(114, n))
   state.pending = true -- the buffer still shows the old surah until this one is drawn
   state.mode = "read"
   render(function()
     center_verse(vim.fn.bufwinid(state.buf), v or 0)
     refresh_marks()
+    if after then after() end
   end)
 end
 
@@ -1031,6 +1063,19 @@ local function setup_buffer(buf)
     M.play(cur_verse() or 1)
   end, "Recite from this verse / open card")
   map("n", "<Space>", M.toggle_pause, "Pause / resume reciting")
+  -- Clicking a verse selects it (and centres it, like j/k); while reciting, the recitation
+  -- moves to the clicked verse. Clicks anywhere else behave as usual.
+  both("n", "<LeftMouse>", function()
+    local m = vim.fn.getmousepos()
+    local win = vim.fn.bufwinid(buf)
+    if state.mode ~= "read" or m.winid ~= win or m.line < 1 or state.pending or state.loading
+      or (state.end_first and m.line >= state.end_first) then
+      return vim.api.nvim_feedkeys(vim.keycode("<LeftMouse>"), "n", false)
+    end
+    local v = m.line < (state.starts[1] or 1) and 0 or verse_at(m.line)
+    center_verse(win, v)
+    if player.session then M.play(math.max(1, v)) end -- the header plays from the basmala
+  end, "Select the clicked verse")
   map("x", "<CR>", function()
     local a, b = verse_at(vim.fn.line("v")), verse_at(vim.fn.line("."))
     vim.cmd("normal! \27")
@@ -1049,18 +1094,24 @@ local function setup_buffer(buf)
       local cur = line < (state.starts[1] or 1) and 0 or verse_at(line) -- 0 = in the header
       -- Reading runs on across surahs: j on the last verse opens the next surah at its
       -- header, k on the header opens the previous surah at its last verse.
+      -- While reciting (or paused), the recitation moves with you: it carries on from the verse
+      -- you land on (the header recites from the basmala).
+      local reciting = player.session ~= nil
+      local function recite(v) if reciting then M.play(math.max(1, v)) end end
       if dir > 0 and cur == count then
-        if state.chapter < 114 then show_chapter(state.chapter + 1) end
+        if state.chapter < 114 then show_chapter(state.chapter + 1, nil, function() recite(1) end) end
         return
       end
       if dir < 0 and cur == 0 then
         local prev = state.chapter - 1
-        if prev >= 1 then show_chapter(prev, load().chapters[prev].count) end
+        local last = prev >= 1 and load().chapters[prev].count
+        if prev >= 1 then show_chapter(prev, last, function() recite(last) end) end
         return
       end
       local target = math.max(1, math.min(count, cur + dir * vim.v.count1))
       if dir < 0 and cur == 1 then target = 0 end -- k on verse 1 shows the surah header
       center_verse(vim.api.nvim_get_current_win(), target)
+      recite(target)
     end
   end
   local function nav(d, reading)
@@ -1082,7 +1133,18 @@ local function setup_buffer(buf)
 
   local g = vim.api.nvim_create_augroup("quran_buf", { clear = true })
   vim.api.nvim_create_autocmd("CursorMoved", { group = g, buffer = buf, callback = refresh_marks })
-  vim.api.nvim_create_autocmd("WinScrolled", { group = g, callback = show_visible })
+  -- The page ends with the window-tall Allah: scrolling stops once it fills the window, rather
+  -- than going on into empty space past the end of the buffer.
+  vim.api.nvim_create_autocmd("WinScrolled", { group = g, callback = function()
+    local win = vim.fn.bufwinid(buf)
+    if win ~= -1 and state.mode == "read" and state.end_first then
+      local last = vim.api.nvim_buf_line_count(buf) - vim.api.nvim_win_get_height(win) + 1
+      if vim.fn.line("w0", win) > last then
+        vim.api.nvim_win_call(win, function() vim.fn.winrestview({ topline = math.max(1, last) }) end)
+      end
+    end
+    show_visible()
+  end })
   -- the terminal forgets uploaded images when Neovim's screen is cleared on re-entering
   -- Ghostty drops uploaded images when Neovim clears the screen (resizes, resuming, :redraw!),
   -- so send the visible ones again afterwards.
