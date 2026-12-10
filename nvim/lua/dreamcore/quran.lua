@@ -346,10 +346,10 @@ function jobs_for(c, L, dir, glyphs)
       font = st.en_font, size = E * 0.72, x = 0, width = L.full_px, color = st.dim, align = "center",
       after = 1, gap = L.ch * 0.15 },
   }
-  if ch.n ~= 9 and ch.n ~= 1 then
+  if ch.n ~= 9 then
     -- U+FDFD: the whole basmala as one calligraphic glyph (Damascus draws it as a single sweep).
-    -- Not on At-Tawbah, which has none, nor on Al-Fatihah, whose verse 1 is the basmala itself
-    -- (as on quran.com; shown twice, its recitation looked one verse off).
+    -- Every surah but At-Tawbah, which has none. Al-Fatihah has it too, though its verse 1 is
+    -- the basmala itself: reciting 1:1 lights up both.
     blocks[#blocks + 1] = { text = "\u{FDFD}", font = st.bism_font, size = ars * 2.3,
       x = 0, width = L.full_px, color = st.color, rtl = true, align = "center", after = 2, gap = L.ch * 1.5 }
   end
@@ -681,7 +681,10 @@ local function refresh_marks()
   end
   local pl = player.playing
   if pl and pl.chapter == state.chapter then
-    if pl.basmala then
+    if pl.chapter == 1 and pl.verse == 1 then -- Al-Fatihah's basmala: the header's and verse 1
+      playing_mark = vim.api.nvim_buf_set_extmark(state.buf, ns_cur, 0, 0,
+        { end_row = next_start(1) - 2, end_col = 0, hl_group = "QuranPlaying", hl_eol = true, priority = 20 })
+    elseif pl.basmala then
       local e = (state.starts[1] or 2) - 2
       if e >= 0 then
         playing_mark = vim.api.nvim_buf_set_extmark(state.buf, ns_cur, 0, 0,
@@ -791,7 +794,7 @@ local function play_next(session)
       return M.stop()
     end
     player.playing = item
-    if item.chapter == state.chapter and not state.pending then show_verse(item.basmala and 0 or item.verse) end
+    if item.chapter == state.chapter and not state.pending then show_verse((item.basmala or (item.chapter == 1 and item.verse == 1)) and 0 or item.verse) end
     refresh_marks()
     status(item.basmala and ("▶ %s · basmala"):format(load().chapters[item.chapter].name)
       or ("▶ %d:%d   " .. RECITER .. "   ␣ pause · s stop"):format(item.chapter, item.verse))
