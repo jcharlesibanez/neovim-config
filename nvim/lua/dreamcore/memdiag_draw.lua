@@ -33,6 +33,7 @@ local function width(s) return #chars(s) end
 local function canvas(w)
   return setmetatable({ w = w, h = 0, rows = {}, anchors = {} }, Canvas)
 end
+M.canvas = canvas -- also draws the Arche view (dreamcore/arche.lua)
 
 function Canvas:row(y)
   local r = self.rows[y]

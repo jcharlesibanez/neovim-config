@@ -372,7 +372,20 @@ local function context()
   local st = require('dreamcore.memdiag').state()
   local src = st.src and api.nvim_buf_is_valid(st.src) and api.nvim_buf_get_name(st.src) or nil
   local shared = src and vim.tbl_contains(files, vim.fn.fnamemodify(src, ':p'))
-  if shared and st.compiled == false then
+  if shared and st.lang == 'arche' then -- an Arche rule file (dreamcore/arche.lua), not C++
+    if st.compiled == false then
+      parts[#parts + 1] = ('\nIt is an Arche rule file and it does NOT load right now (the student may not see these errors):\n%s')
+        :format((st.errors or ''):sub(1, 4000))
+    elseif st.arche and st.arche.facts then
+      local rows = {}
+      for _, f in ipairs(st.arche.facts) do rows[#rows + 1] = f.fact .. '   ' .. f.label .. (f.suppressed and ('  ' .. f.suppressed) or '') end
+      parts[#parts + 1] = ('\nIt is an Arche rule file. Every fact that follows right now, with the rule behind it (`arche all`):\n%s')
+        :format(#rows > 0 and table.concat(rows, '\n') or '(no facts)')
+      if st.arche.why then
+        parts[#parts + 1] = ('\nThe reasoning the student is looking at (`arche why`):\n%s'):format(st.arche.why:sub(1, 4000))
+      end
+    end
+  elseif shared and st.compiled == false then
     parts[#parts + 1] = ('\nIt does NOT compile right now (the student cannot see these errors):\n%s')
       :format((st.errors or ''):sub(1, 4000))
   elseif shared and st.data and not st.data.failed then

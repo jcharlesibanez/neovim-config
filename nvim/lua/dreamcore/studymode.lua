@@ -1,6 +1,7 @@
 -- Study mode: coding like on paper. It's made of a few parts:
 --   errors      inline errors (diagnostics) hidden          :errs toggles just this
---   diagram     the C++ memory diagram on the right          :diagram / :diag toggles just this
+--   diagram     the diagram on the right (C++ memory, Arche  :diagram / :diag toggles just this
+--               reasoning)
 --   completion  no completion popup
 -- plus the tutor (dreamcore/tutor.lua), which opens with it in the bottom right.
 --

@@ -7,7 +7,8 @@ local api = vim.api
 local LIST = {
   { 'Study', {
     { ':studymode', 'study mode: errors, diagram and tutor all on, or all off' },
-    { ':diagram  :diag', 'the C++ memory diagram, on or off' },
+    { ':diagram  :diag', 'the diagram, on or off: C++ memory, or Arche reasoning in .arc files' },
+    { ':diag given|forget|why ATOM', 'Arche: add or drop a given, or explain any fact' },
     { ':timeline', 'replay the program step by step in the diagram' },
     { ':diag export [gif]', 'save the diagram as a PNG, or the replay as a GIF' },
     { ':errs', 'show or hide inline errors' },

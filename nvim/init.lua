@@ -249,6 +249,7 @@ require("dreamcore.webdev").setup()
 require("dreamcore.workbench").setup()
 require("dreamcore.folds").setup()
 require("dreamcore.toast").setup()
+require("dreamcore.arche").setup() -- .arc files: filetype, `arche check` errors inline (:diag draws their reasoning)
 require("dreamcore.studymode").setup()
 require("dreamcore.focus").setup() -- :focus: just the code, a breathing λ Pomodoro timer
 require("dreamcore.commands").setup() -- :commands lists everything this config adds

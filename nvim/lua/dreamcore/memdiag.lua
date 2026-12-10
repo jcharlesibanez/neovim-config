@@ -14,6 +14,9 @@
 -- (dump_lldb.py, same JSON), since Apple Silicon has no gdb; Linux falls back to that too when
 -- gdb is missing. :diagram (or :diag) turns it on or off, study mode or not; q in the panel
 -- closes it.
+--
+-- Arche files (.arc) get the same panel showing their reasoning instead: what follows and why
+-- (dreamcore/arche.lua draws it; :diag given / forget / why work on it).
 local M = {}
 
 local api = vim.api
@@ -27,6 +30,7 @@ local S = {
   timer = nil, busy = false, again = false, gen = 0,
   built_hash = nil, built_ok = nil, stop_key = nil,
   data = nil, dir = nil, nomain = false,
+  lang = nil, -- 'cpp' or 'arche': what the panel is showing
 }
 
 -- ------------------------------------------------------------------------- colors
@@ -100,6 +104,14 @@ end
 local function render()
   if not (S.buf and api.nvim_buf_is_valid(S.buf)) then return end
   local w, h = win_size()
+  if S.lang == 'arche' then
+    local view = valid_win() and api.nvim_win_call(S.win, vim.fn.winsaveview)
+    local ok, lines, marks = pcall(require('dreamcore.arche').view, w - 1, h)
+    if not ok then return flush({ '', '  couldn\'t draw: ' .. tostring(lines) }, {}) end
+    flush(lines, marks)
+    if view then pcall(api.nvim_win_call, S.win, function() vim.fn.winrestview(view) end) end
+    return
+  end
   if S.tl then return M._render_step(w) end
   if S.built_ok == false then return flush(draw.banner('DOES NOT COMPILE', w, h)) end
   local d = S.data
@@ -124,11 +136,23 @@ local function open_panel()
     vim.bo[S.buf].filetype = 'memdiag'
     pcall(api.nvim_buf_set_name, S.buf, 'memory-diagram')
     vim.keymap.set('n', 'q', function() M.close_panel() end, { buffer = S.buf, nowait = true, desc = 'Close memory diagram' })
-    vim.keymap.set('n', 't', function() S.trace = not S.trace; render() end, { buffer = S.buf, nowait = true, desc = 'Show/hide the call trace' })
-    -- the timeline: step through the run (see "timeline" below)
+    -- C++ keys; showing Arche they do what they normally do (move around the panel)
     local tk = function(keys, fn, desc)
-      for _, k in ipairs(keys) do vim.keymap.set('n', k, fn, { buffer = S.buf, nowait = true, desc = desc }) end
+      for _, k in ipairs(keys) do
+        vim.keymap.set('n', k, function()
+          if S.lang == 'arche' then return api.nvim_feedkeys(vim.keycode(k), 'n', false) end
+          fn()
+        end, { buffer = S.buf, nowait = true, desc = desc })
+      end
     end
+    tk({ 't' }, function() S.trace = not S.trace; render() end, 'Show/hide the call trace')
+    -- Arche: <CR> on a fact explains it
+    vim.keymap.set('n', '<CR>', function()
+      if not (S.lang == 'arche' and require('dreamcore.arche').pick_row(api.nvim_win_get_cursor(0)[1] - 1)) then
+        api.nvim_feedkeys(vim.keycode('<CR>'), 'n', false)
+      end
+    end, { buffer = S.buf, nowait = true, desc = 'Why this fact (Arche)' })
+    -- the timeline: step through the run (see "timeline" below)
     tk({ 'l', '<Right>' }, function() M.timeline(S.tl and S.tl.steps and S.tl.i + 1 or 'first') end, 'Next step')
     tk({ 'h', '<Left>' }, function() M.timeline(S.tl and S.tl.steps and S.tl.i - 1 or 'last') end, 'Previous step')
     tk({ '0', '<Home>', 'gg' }, function() M.timeline('first') end, 'First step')
@@ -458,6 +482,7 @@ function M.timeline(at, play)
   if not (S.enabled and valid_win() and S.src and api.nvim_buf_is_valid(S.src)) then
     return vim.notify('memory diagram: open it in a C++ file first (:diag)')
   end
+  if S.lang == 'arche' then return vim.notify('the timeline replays C++ programs; Arche has no run to step through') end
   if S.tl and S.tl.steps then
     goto_step(at == 'first' and 1 or at == 'last' and #S.tl.steps or at)
     if play then M.timeline_play() end
@@ -521,7 +546,8 @@ end
 local function without_hint(lines, marks)
   local last = #lines
   while last > 0 and vim.trim(lines[last]) == '' do last = last - 1 end
-  if last > 0 and (lines[last]:find('t trace', 1, true) or lines[last]:find('t hide trace', 1, true)) then
+  if last > 0 and (lines[last]:find('t trace', 1, true) or lines[last]:find('t hide trace', 1, true)
+    or lines[last]:find('<CR> why', 1, true)) then
     lines = vim.list_slice(lines, 1, last - 1)
     marks = vim.tbl_filter(function(m) return m[1] < last - 1 end, marks)
   end
@@ -535,12 +561,13 @@ end
 local function write_export(frames, ext)
   local dir = vim.fn.expand('~/Pictures/lambda')
   vim.fn.mkdir(dir, 'p')
-  local src = S.src and api.nvim_buf_is_valid(S.src) and vim.fn.fnamemodify(api.nvim_buf_get_name(S.src), ':t:r') or 'diagram'
+  local file = S.src and api.nvim_buf_is_valid(S.src) and vim.fn.fnamemodify(api.nvim_buf_get_name(S.src), ':t') or ''
+  local src = vim.fn.fnamemodify(file, ':r')
   local out = ('%s/%s-%s.%s'):format(dir, src ~= '' and src or 'diagram', os.date('%m-%d-%Y-%H%M%S'), ext)
   local normal = api.nvim_get_hl(0, { name = 'Normal', link = false })
   local spec = {
-    title = 'memory', delay = 700, frames = frames,
-    subtitle = (src ~= '' and (src .. '.cpp · ') or '') .. (ext == 'gif' and (#frames .. ' steps') or os.date('%b %d %Y')),
+    title = S.lang == 'arche' and 'reasoning' or 'memory', delay = 700, frames = frames,
+    subtitle = (file ~= '' and (file .. ' · ') or '') .. (ext == 'gif' and (#frames .. ' steps') or os.date('%b %d %Y')),
     fg = normal.fg and ('#%06x'):format(normal.fg) or '#c9d1d9',
   }
   local json = vim.fn.tempname() .. '.json'
@@ -562,6 +589,7 @@ end
 function M.export(kind)
   if not (S.enabled and valid_win() and S.buf) then return vim.notify('memory diagram: open it first (:diag)') end
   local w = api.nvim_win_get_width(S.win) - 1
+  if kind == 'gif' and S.lang == 'arche' then return vim.notify('the GIF is the C++ replay; :diag export saves the Arche diagram as a PNG') end
   if kind == 'gif' then
     local function go()
       local frames = {}
@@ -599,6 +627,8 @@ function M.refresh()
   if S.tl then return end -- replaying: the live diagram waits
   local buf = S.src
   if not (buf and api.nvim_buf_is_valid(buf)) then return end
+  if S.lang == 'arche' then return require('dreamcore.arche').refresh(buf, vim.fn.bufwinid(buf)) end
+  if toolchain().name == 'missing' then S.data = { failed = missing_message() }; return render() end
   if S.busy then S.again = true return end
   local lines_ = api.nvim_buf_get_lines(buf, 0, -1, false)
   local h = hash(lines_)
@@ -658,29 +688,36 @@ local function schedule(ms)
 end
 
 -- ------------------------------------------------------------------------- attach / enable
-local function is_cpp_source(buf)
-  return api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == '' and vim.bo[buf].filetype == 'cpp'
+-- 'cpp' or 'arche' for a file the diagram can show, else nil
+local function source_lang(buf)
+  if not (api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == '') then return nil end
+  local ft = vim.bo[buf].filetype
+  return (ft == 'cpp' or ft == 'arche') and ft or nil
 end
 
 local function on_enter(buf)
   if not S.enabled or buf == S.buf then return end
   if vim.bo[buf].buftype ~= '' then return end -- terminals, pickers, the explorer: leave it alone
-  if is_cpp_source(buf) then
+  local lang = source_lang(buf)
+  if lang then
     if S.src ~= buf then
+      if S.tl then M.timeline_exit() end -- that replay was of the other file
       S.src, S.built_hash, S.stop_key, S.data, S.built_ok = buf, nil, nil, nil, nil
       S.gen = S.gen + 1
       S.busy = false
     end
+    S.lang = lang
     open_panel()
+    render()
     schedule(10)
   elseif vim.bo[buf].filetype ~= '' then
-    M.close_panel() -- not C++: the diagram is C++ only
+    M.close_panel() -- not C++ or Arche: nothing to draw
   end
 end
 
 function M.enable()
   if S.enabled then return end
-  if toolchain().name == 'missing' then
+  if toolchain().name == 'missing' and not require('dreamcore.arche').bin() then
     S.tc = nil -- check again next time (maybe it's being installed)
     vim.notify(missing_message(), vim.log.levels.WARN)
     return
@@ -716,8 +753,8 @@ function M.enable()
   end })
   on_enter(api.nvim_get_current_buf())
   if not valid_win() then
-    -- Not in a C++ file right now: say so once; the panel opens when you go to one.
-    require('dreamcore.toast').show('Memory diagram opens in C++ files', { id = 'memdiag', color = '#8b949e', timeout = 2500 })
+    -- Not in a C++ or Arche file right now: say so once; the panel opens when you go to one.
+    require('dreamcore.toast').show('The diagram opens in C++ and Arche files', { id = 'memdiag', color = '#8b949e', timeout = 2500 })
   end
 end
 
@@ -729,7 +766,8 @@ function M.disable()
   S.gen = S.gen + 1
   S.busy, S.again = false, false
   M.close_panel()
-  S.src, S.built_hash, S.stop_key, S.data, S.built_ok = nil, nil, nil, nil, nil
+  S.src, S.built_hash, S.stop_key, S.data, S.built_ok, S.lang = nil, nil, nil, nil, nil, nil
+  require('dreamcore.arche').reset()
   if S.dir then vim.fn.delete(S.dir, 'rf'); S.dir = nil end
 end
 
@@ -774,10 +812,21 @@ function M.setup()
   api.nvim_create_user_command('Diagram', function(o)
     local a = vim.split(vim.trim(o.args), '%s+', { trimempty = true })
     if a[1] == 'export' then return M.export(a[2] == 'gif' and 'gif' or 'png') end
+    if a[1] == 'given' or a[1] == 'forget' or a[1] == 'why' then
+      -- Arche: :diag given ATOM, :diag forget [ATOM], :diag why ATOM (opens the diagram if it's off)
+      local rest = vim.trim(o.args):gsub('^%S+%s*', '')
+      if not require('dreamcore.arche').command(a[1], rest) then return end
+      if S.enabled and valid_win() and S.lang == 'arche' then return M.refresh() end
+      if S.enabled then return on_enter(api.nvim_get_current_buf()) end
+      return M.enable()
+    end
     M.toggle()
-  end, { nargs = '*', desc = 'Toggle the C++ memory diagram; :diag export [gif] saves it as an image',
+  end, { nargs = '*', desc = 'Toggle the diagram (C++ memory, Arche reasoning); :diag export [gif] saves it as an image',
     complete = function(arg, line)
-      local opts = line:match('export%s') and { 'gif', 'png' } or { 'export' }
+      local opts = line:match('export%s') and { 'gif', 'png' }
+        or line:match('forget%s') and require('dreamcore.arche').givens()
+        or (line:match('given%s') or line:match('why%s')) and {}
+        or { 'export', 'given', 'forget', 'why' }
       return vim.tbl_filter(function(x) return x:find(arg, 1, true) == 1 end, opts)
     end })
   vim.cmd([[cnoreabbrev <expr> diagram getcmdtype() == ':' && getcmdline() ==# 'diagram' ? 'Diagram' : 'diagram']])
@@ -789,7 +838,7 @@ function M.setup()
     if valid_win() then api.nvim_set_current_win(S.win) end
   end, { desc = 'Step through the run in the memory diagram' })
   vim.cmd([[cnoreabbrev <expr> timeline getcmdtype() == ':' && getcmdline() ==# 'timeline' ? 'Timeline' : 'timeline']])
-  api.nvim_create_user_command('MemoryDiagram', M.toggle_panel, { desc = 'Toggle the C++ memory diagram panel' })
+  api.nvim_create_user_command('MemoryDiagram', M.toggle_panel, { desc = 'Toggle the diagram panel (C++ memory, Arche reasoning)' })
   vim.cmd([[cnoreabbrev <expr> memorydiagram getcmdtype() == ':' && getcmdline() ==# 'memorydiagram' ? 'MemoryDiagram' : 'memorydiagram']])
   api.nvim_create_autocmd('VimLeavePre', { callback = function()
     if S.dir then vim.fn.delete(S.dir, 'rf') end
@@ -801,11 +850,23 @@ M._state = S
 M._stop_point = stop_point
 
 -- What the diagram knows right now, for the tutor (dreamcore/tutor.lua).
+-- For Arche (lang = 'arche') compiled means it loads, errors are arche's, and arche holds what
+-- follows (dreamcore/arche.lua state()).
 function M.state()
+  if S.lang == 'arche' then
+    local a = require('dreamcore.arche').state()
+    return {
+      enabled = S.enabled, src = S.src, lang = 'arche', compiled = a.loaded, errors = a.errors, arche = a,
+      win = valid_win() and S.win or nil,
+    }
+  end
   return {
-    enabled = S.enabled, src = S.src, compiled = S.built_ok, errors = S.errors, data = S.data,
+    enabled = S.enabled, src = S.src, lang = S.lang, compiled = S.built_ok, errors = S.errors, data = S.data,
     line = S.line, win = valid_win() and S.win or nil,
   }
 end
+
+-- Draw again from what's known (dreamcore/arche.lua calls this when its results come in).
+function M.redraw() if S.enabled and valid_win() then render() end end
 
 return M
