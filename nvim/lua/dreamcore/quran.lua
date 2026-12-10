@@ -1,8 +1,9 @@
 -- :Quran (or :quran) — a Quran reader, laid out like quran.com: the Arabic (KFGQPC Hafs) with
 -- Saheeh International underneath, all in red on black. :Quran 2 or :Quran 2:255 opens a place.
 --
---   j / k         next / previous verse (counts work; runs on into the next / previous surah)
---   ]] / [[       next / previous surah
+--   j / k         next / previous verse (counts work; j ends at the Allah ending, k on the
+--                 header goes back into the previous surah)
+--   h / l         previous / next surah (also [[ / ]])
 --   <leader>ff    pick a surah        <leader>fg   search the text (English or Arabic)
 --   <CR>          recite from the verse under the cursor (Mahmoud Khalil Al-Husary, as on quran.com)
 --   <CR> (visual) recite just the selected verses
@@ -345,9 +346,10 @@ function jobs_for(c, L, dir, glyphs)
       font = st.en_font, size = E * 0.72, x = 0, width = L.full_px, color = st.dim, align = "center",
       after = 1, gap = L.ch * 0.15 },
   }
-  if ch.n ~= 9 then
+  if ch.n ~= 9 and ch.n ~= 1 then
     -- U+FDFD: the whole basmala as one calligraphic glyph (Damascus draws it as a single sweep).
-    -- Every surah but At-Tawbah, which has none. (Al-Fatihah gets it too, above its verse 1.)
+    -- Not on At-Tawbah, which has none, nor on Al-Fatihah, whose verse 1 is the basmala itself
+    -- (as on quran.com; shown twice, its recitation looked one verse off).
     blocks[#blocks + 1] = { text = "\u{FDFD}", font = st.bism_font, size = ars * 2.3,
       x = 0, width = L.full_px, color = st.color, rtl = true, align = "center", after = 2, gap = L.ch * 1.5 }
   end
@@ -650,6 +652,18 @@ local function remember(v)
 end
 
 local cursor_mark, playing_mark
+-- the Allah ending below the last verse
+local function on_ending(line) return state.end_first ~= nil and line >= state.end_first end
+
+-- show the ending on its own, filling the window (k from there goes back to the last verse)
+local function show_ending(win)
+  if not state.end_first then return end
+  vim.wo[win].scrolloff = 0
+  vim.api.nvim_win_call(win, function()
+    vim.fn.winrestview({ topline = state.end_first, lnum = state.end_first, col = 0 })
+  end)
+end
+
 local function refresh_marks()
   if not (state.buf and vim.api.nvim_buf_is_valid(state.buf)) then return end
   if state.loading or state.mode == "home" then return show_visible() end -- nothing to mark there
@@ -659,7 +673,7 @@ local function refresh_marks()
   local win = vim.fn.bufwinid(state.buf)
   if win ~= -1 then
     local line = vim.api.nvim_win_get_cursor(win)[1]
-    if line >= (state.starts[1] or 1) then
+    if line >= (state.starts[1] or 1) and not on_ending(line) then
       local v = verse_at(line)
       cursor_mark = highlight_block("QuranCurrent", v)
       remember(v)
@@ -900,7 +914,7 @@ end
 -- ── Bookmarks, copying, footnotes, word by word ──────────────────────────────────
 local function cur_verse()
   local line = vim.fn.line(".")
-  if line < (state.starts[1] or 1) then return nil end
+  if line < (state.starts[1] or 1) or on_ending(line) then return nil end
   return verse_at(line)
 end
 
@@ -1059,7 +1073,7 @@ local function setup_buffer(buf)
   local both = function(mode, lhs, rhs, desc) vim.keymap.set(mode, lhs, rhs, { buffer = buf, desc = desc, nowait = true }) end
   both("n", "<CR>", function()
     if state.mode == "home" then return Home.activate() end
-    if state.pending or state.loading then return end
+    if state.pending or state.loading or on_ending(vim.fn.line(".")) then return end
     M.play(cur_verse() or 1)
   end, "Recite from this verse / open card")
   map("n", "<Space>", M.toggle_pause, "Pause / resume reciting")
@@ -1091,15 +1105,20 @@ local function setup_buffer(buf)
       if state.pending then return end -- a held key mustn't skip surahs while one is loading
       local count = load().chapters[state.chapter].count
       local line = vim.fn.line(".")
-      local cur = line < (state.starts[1] or 1) and 0 or verse_at(line) -- 0 = in the header
-      -- Reading runs on across surahs: j on the last verse opens the next surah at its
-      -- header, k on the header opens the previous surah at its last verse.
-      -- While reciting (or paused), the recitation moves with you: it carries on from the verse
-      -- you land on (the header recites from the basmala).
+      local win = vim.api.nvim_get_current_win()
+      local cur = line < (state.starts[1] or 1) and 0 or on_ending(line) and count + 1 or verse_at(line)
+      -- 0 = the header, count + 1 = the Allah ending. j on the last verse goes to the ending,
+      -- where j stops; k on the header opens the previous surah at its last verse (h/l change
+      -- surah). While reciting (or paused), the recitation moves with you: it carries on from
+      -- the verse you land on (the header recites from the basmala).
       local reciting = player.session ~= nil
       local function recite(v) if reciting then M.play(math.max(1, v)) end end
-      if dir > 0 and cur == count then
-        if state.chapter < 114 then show_chapter(state.chapter + 1, nil, function() recite(1) end) end
+      if dir > 0 and cur >= count then
+        if cur == count and state.end_first then
+          if reciting then M.stop() end
+          show_ending(win)
+          refresh_marks()
+        end
         return
       end
       if dir < 0 and cur == 0 then
@@ -1110,7 +1129,7 @@ local function setup_buffer(buf)
       end
       local target = math.max(1, math.min(count, cur + dir * vim.v.count1))
       if dir < 0 and cur == 1 then target = 0 end -- k on verse 1 shows the surah header
-      center_verse(vim.api.nvim_get_current_win(), target)
+      center_verse(win, target)
       recite(target)
     end
   end
@@ -1119,8 +1138,18 @@ local function setup_buffer(buf)
   end
   for _, k in ipairs({ "j", "<Down>" }) do both("n", k, nav(1, step(1)), "Next verse") end
   for _, k in ipairs({ "k", "<Up>" }) do both("n", k, nav(-1, step(-1)), "Previous verse") end
-  for _, k in ipairs({ "l", "<Right>" }) do both("n", k, nav(1), "Next card (home)") end
-  for _, k in ipairs({ "h", "<Left>" }) do both("n", k, nav(-1), "Previous card (home)") end
+  -- h/l: previous/next surah, at its header (reciting carries on from its basmala)
+  local function surah(d)
+    return function()
+      if state.pending then return end
+      local n = state.chapter + d
+      if n < 1 or n > 114 then return end
+      local reciting = player.session ~= nil
+      show_chapter(n, nil, function() if reciting then M.play(1) end end)
+    end
+  end
+  for _, k in ipairs({ "l", "<Right>" }) do both("n", k, nav(1, surah(1)), "Next surah / card") end
+  for _, k in ipairs({ "h", "<Left>" }) do both("n", k, nav(-1, surah(-1)), "Previous surah / card") end
   both("n", "H", M.home, "Quran home")
   map("n", "]]", function() show_chapter(state.chapter + 1) end, "Next surah")
   map("n", "[[", function() show_chapter(state.chapter - 1) end, "Previous surah")

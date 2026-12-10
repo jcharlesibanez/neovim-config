@@ -11,7 +11,7 @@ local CONFIG = vim.fn.stdpath("config")
 local SRC = CONFIG .. "/native/quran_render.swift"
 local CACHE = vim.fn.stdpath("cache") .. "/quran"
 local BIN = CACHE .. "/quran_render"
-local VERSION = "v16" -- bump to throw away cached images after changing the typesetting
+local VERSION = "v17" -- bump to throw away cached images after changing the typesetting
 
 M.style = {
   color = "#ff4d4d", dim = "#9a4a4a",
