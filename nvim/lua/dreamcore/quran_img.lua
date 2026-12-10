@@ -11,12 +11,13 @@ local CONFIG = vim.fn.stdpath("config")
 local SRC = CONFIG .. "/native/quran_render.swift"
 local CACHE = vim.fn.stdpath("cache") .. "/quran"
 local BIN = CACHE .. "/quran_render"
-local VERSION = "v11" -- bump to throw away cached images after changing the typesetting
+local VERSION = "v14" -- bump to throw away cached images after changing the typesetting
 
 M.style = {
   color = "#ff4d4d", dim = "#9a4a4a",
   en_font = "Palatino-Roman", en_bold = "Palatino-Bold", ar_font = "KFGQPCHAFSUthmanicScript-Regula", bism_font = "Damascus",
   en_scale = 1.4, ar_scale = 2.0, -- font size as a multiple of the terminal's cell height
+  glyph_scale = 1.15, glyph_line = 1.12, -- quran.com's page fonts (QCF V2), relative to ar_scale
 }
 -- quran.com's Arabic font (King Fahd Complex, Uthmanic Hafs v18), loaded per run by the renderer.
 local FONTS = { CONFIG .. "/assets/quran/fonts/UthmanicHafs1Ver18.ttf" }

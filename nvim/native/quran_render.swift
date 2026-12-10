@@ -21,6 +21,15 @@ struct Block: Codable {
   var after: Int? = nil             // stack below this block (0-based index) instead of at the top
   var gap: Double? = 0              // space between it and the block it follows
   var supColor: String? = nil       // colour of [[^n]] footnote markers, drawn as superscripts
+  var fontFile: String? = nil       // load the font from this file first (quran.com's page fonts)
+}
+
+// Font files are loaded for this run only (no system install needed), each once.
+var loadedFonts = Set<String>()
+func loadFont(_ path: String) {
+  if loadedFonts.insert(path).inserted {
+    CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: path) as CFURL, .process, nil)
+  }
 }
 
 // Word-by-word grid (like quran.com's): each word is a column with the Arabic on top, then the
@@ -66,6 +75,7 @@ func color(_ hex: String, _ alpha: Double = 1) -> NSColor {
 
 func attributed(_ b: Block) -> NSAttributedString {
   let size = CGFloat(b.size)
+  if let f = b.fontFile { loadFont(f) }
   let font: NSFont
   switch b.font {
   case "system": font = NSFont.systemFont(ofSize: size)
@@ -155,9 +165,7 @@ func wordGrid(_ w: Words, width: Double) -> (Double, (Double) -> Void) {
 }
 
 // Font files given as arguments are loaded for this run only (no system install needed).
-for path in CommandLine.arguments.dropFirst() {
-  CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: path) as CFURL, .process, nil)
-}
+for path in CommandLine.arguments.dropFirst() { loadFont(path) }
 
 let input = FileHandle.standardInput.readDataToEndOfFile()
 let jobs = try JSONDecoder().decode([Job].self, from: input)

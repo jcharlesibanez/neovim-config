@@ -272,10 +272,58 @@ local function layout(W, cw, ch)
     px = math.floor(cols * cw), full_px = math.floor((W - 2) * cw) }
 end
 
+-- quran.com's Arabic: the King Fahd Complex's page fonts (QCF V2), one per page of the printed
+-- Madinah mushaf, where every word is a single glyph drawn from that page's calligraphy. Each
+-- verse in quran.json carries its glyph codes (`g`, words separated by spaces) and page (`gp`).
+-- The fonts (~40–120 KB each) are fetched the first time a surah on their page is opened.
+local PAGE_FONT_URL = "https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p%d.woff2"
+local PAGE_FONT_DIR = vim.fn.stdpath("cache") .. "/quran/qcf2"
+local function page_font(p) return ("%s/p%d.woff2"):format(PAGE_FONT_DIR, p) end
+
+local font_waiters = {}
+-- cb(true) once every page font surah c needs is on disk; cb(false) if any couldn't be fetched.
+local function with_page_fonts(c, cb)
+  local need, seen = {}, {}
+  for _, verse in ipairs(load().verses[c]) do
+    local p = verse.gp
+    if p and not seen[p] and not vim.uv.fs_stat(page_font(p)) then seen[p] = true; need[#need + 1] = p end
+  end
+  if #need == 0 then return cb(true) end
+  if font_waiters[c] then table.insert(font_waiters[c], cb); return end
+  font_waiters[c] = { cb }
+  vim.fn.mkdir(PAGE_FONT_DIR, "p")
+  local cmd = { "curl", "-sfL", "--retry", "2", "--parallel", "--parallel-max", "8" }
+  for _, p in ipairs(need) do vim.list_extend(cmd, { "-o", page_font(p) .. ".part", PAGE_FONT_URL:format(p) }) end
+  vim.system(cmd, {}, function()
+    local ok = true
+    for _, p in ipairs(need) do
+      local st = vim.uv.fs_stat(page_font(p) .. ".part")
+      if st and st.size > 1000 then vim.uv.fs_rename(page_font(p) .. ".part", page_font(p))
+      else ok = false; os.remove(page_font(p) .. ".part") end
+    end
+    vim.schedule(function()
+      local cbs = font_waiters[c]
+      font_waiters[c] = nil
+      for _, f in ipairs(cbs) do f(ok) end
+    end)
+  end)
+end
+
+-- Typeset surah c, then cb(rows, dir). Without its page fonts (offline the first time) it falls
+-- back to the KFGQPC Hafs font, in a separate folder so those images aren't kept once the
+-- fonts arrive.
+local jobs_for
+local function typeset_chapter(c, L, cb)
+  with_page_fonts(c, function(ok)
+    local dir = img.dir(L.px, L.ch) .. (ok and "" or "-hafs")
+    img.typeset(dir, jobs_for(c, L, dir, ok), function(rows) cb(rows, dir) end)
+  end)
+end
+
 -- The layout follows quran.com: verse key, the Arabic (KFGQPC Hafs, the Madinah mushaf's font,
 -- whose verse numbers come out inside the round ornament), then the translation underneath,
 -- then a hairline divider. Everything in the reader's red.
-local function jobs_for(c, L, dir)
+function jobs_for(c, L, dir, glyphs)
   local st, q = img.style, load()
   local ch = q.chapters[c]
   local ens, ars = L.ch * st.en_scale, L.ch * st.ar_scale
@@ -306,7 +354,12 @@ local function jobs_for(c, L, dir)
       blocks = {
         { text = ("%d:%d   ·   Juz %d   ·   Page %d"):format(c, v, verse.juz or 0, verse.page or 0),
           font = st.en_font, size = L.ch * 0.9, x = 0, width = L.px, color = st.dim },
-        { text = verse.hafs or verse.ar, font = st.ar_font, size = ars, x = 0, width = L.px, color = st.color,
+        glyphs and verse.g and {
+          text = verse.g, font = ("QCF2%03d"):format(verse.gp), fontFile = page_font(verse.gp),
+          -- the page glyphs' ink reaches past their advance widths, so keep them off the edges
+          size = ars * st.glyph_scale, x = math.floor(L.px * 0.025), width = math.floor(L.px * 0.95), color = st.color,
+          rtl = true, align = "right", lineHeight = st.glyph_line, after = 0, gap = L.ch * 0.1 }
+        or { text = verse.hafs or verse.ar, font = st.ar_font, size = ars, x = 0, width = L.px, color = st.color,
           rtl = true, align = "right", lineHeight = 1.05, after = 0, gap = L.ch * 0.1 },
         { text = verse.enm or verse.en, font = st.en_font, size = ens, x = 0, width = math.floor(L.px * 0.9),
           color = st.color, supColor = st.dim, lineHeight = 1.3, after = 1, gap = L.ch * 0.55 },
@@ -320,8 +373,7 @@ end
 -- cb({ { path, col, row, cols, rows }, ... }, total_rows). Used for previews made off-screen.
 function M.preview(c, W, cw, ch, cb)
   local L = layout(W, cw, ch)
-  local dir = img.dir(L.px, L.ch)
-  img.typeset(dir, jobs_for(c, L, dir), function(rows)
+  typeset_chapter(c, L, function(rows, dir)
     if not rows then return cb(nil) end
     local out, row = {}, 0
     local h = rows[("%s/%03d_000.png"):format(dir, c)]
@@ -486,7 +538,6 @@ local function render(cb)
   if not img.supported() then return text() end
   local win = vim.fn.bufwinid(buf)
   local L = layout(win ~= -1 and vim.api.nvim_win_get_width(win) or vim.o.columns)
-  local dir = img.dir(L.px, L.ch)
   local token = {}
   state.token = token
   local done = false
@@ -496,7 +547,7 @@ local function render(cb)
   vim.defer_fn(function()
     if not done and state.token == token and vim.api.nvim_buf_is_valid(buf) then show_loading(c) end
   end, fresh and 0 or LOADING_AFTER_MS)
-  img.typeset(dir, jobs_for(c, L, dir), function(rows)
+  typeset_chapter(c, L, function(rows, dir)
     if state.token ~= token or state.chapter ~= c or not vim.api.nvim_buf_is_valid(buf) then return end
     if not rows then -- typesetting failed: stay readable in text
       if not done then done = true; text() end
@@ -508,7 +559,7 @@ local function render(cb)
     render_images(c, L, dir, rows)
     -- typeset the neighbouring surahs in the background so ]] / [[ / reading on is instant
     for _, n in ipairs({ c + 1, c - 1 }) do
-      if n >= 1 and n <= 114 then img.typeset(dir, jobs_for(n, L, dir), function() end) end
+      if n >= 1 and n <= 114 then typeset_chapter(n, L, function() end) end
     end
     if cb then cb() end
     -- The uploads above went out while Neovim was redrawing the whole screen for the new surah;
