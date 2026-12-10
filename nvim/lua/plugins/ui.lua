@@ -62,6 +62,20 @@ return {
         vim.api.nvim_set_hl(0, 'SnacksPickerPathHidden',  { fg = '#c25a6c' })
         vim.api.nvim_set_hl(0, 'SnacksPickerPathIgnored', { fg = '#94485a' })
         vim.api.nvim_set_hl(0, 'SnacksPickerListCursorLine', { bg = 'NONE', bold = true })
+        -- Pickers (files, grep, :Quran search…) get a solid backdrop: on the see-through terminal
+        -- the desktop showed through them. The explorer sidebar is a picker too, but it stays
+        -- clear: its on_show in plugins/dashboard.lua points it at the PickerClear* groups.
+        local SOLID = '#080608'
+        for _, g in ipairs({ 'SnacksPicker', 'SnacksPickerInput', 'SnacksPickerList', 'SnacksPickerPreview', 'SnacksPickerBox' }) do
+          vim.api.nvim_set_hl(0, g, { bg = SOLID })
+        end
+        vim.api.nvim_set_hl(0, 'SnacksPickerBorder',      { fg = RED, bg = SOLID })
+        vim.api.nvim_set_hl(0, 'SnacksPickerInputBorder', { fg = RED, bg = SOLID })
+        vim.api.nvim_set_hl(0, 'SnacksPickerTitle',       { fg = RED, bg = SOLID, bold = true })
+        vim.api.nvim_set_hl(0, 'SnacksPickerFooter',      { fg = RED, bg = SOLID })
+        vim.api.nvim_set_hl(0, 'PickerClear',       { bg = 'NONE' })
+        vim.api.nvim_set_hl(0, 'PickerClearBorder', { fg = RED, bg = 'NONE' })
+        vim.api.nvim_set_hl(0, 'PickerClearTitle',  { fg = RED, bg = 'NONE', bold = true })
         -- Agent indicator badge
         vim.api.nvim_set_hl(0, 'AgentIndicator',       { fg = RED, bg = BG, bold = true })
         vim.api.nvim_set_hl(0, 'AgentIndicatorBorder', { fg = RED, bg = BG })

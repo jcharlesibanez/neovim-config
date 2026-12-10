@@ -20,6 +20,24 @@ return {
       sources = {
         explorer = {
           auto_close = false,
+          -- Pickers have a solid backdrop (plugins/ui.lua); the explorer sidebar stays see-through.
+          on_show = function(picker)
+            local wins = {}
+            for _, w in pairs(picker.layout and picker.layout.wins or {}) do wins[#wins + 1] = w.win end
+            for _, w in pairs(picker.layout and picker.layout.box_wins or {}) do wins[#wins + 1] = w.win end
+            if picker.layout and picker.layout.root then wins[#wins + 1] = picker.layout.root.win end
+            local map = { NormalFloat = 'PickerClear', FloatBorder = 'PickerClearBorder', FloatTitle = 'PickerClearTitle' }
+            for _, win in ipairs(wins) do
+              if win and vim.api.nvim_win_is_valid(win) then
+                local wh = vim.wo[win].winhighlight
+                for k, v in pairs(map) do
+                  if wh:find('%f[%w]' .. k .. ':') then wh = wh:gsub('%f[%w]' .. k .. ':[^,]*', k .. ':' .. v)
+                  else wh = (wh == '' and '' or wh .. ',') .. k .. ':' .. v end
+                end
+                vim.wo[win].winhighlight = wh
+              end
+            end
+          end,
           -- Keep names in the explorer's red; the ?/✖ column still shows git status.
           -- (Otherwise untracked files take git's dim "NonText" color.)
           formatters = { file = { git_status_hl = false } },

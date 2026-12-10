@@ -166,6 +166,9 @@ vim.cmd([[cnoreabbrev <expr> termrestart getcmdtype() == ':' && getcmdline() ==#
 -- other to a badge in the top right. See dreamcore/agents.lua.
 require('dreamcore.agents').setup()
 
+-- :Quran — reader with Saheeh International + Arabic, recitation on <CR>. See dreamcore/quran.lua.
+require('dreamcore.quran').setup()
+
 -- <leader>= : resize mode for the window you're in. Keep tapping, no leader needed:
 --   h / ←  narrower    l / →  wider    k / ↑  taller    j / ↓  shorter    =  make all even
 -- Any other key (Esc, Enter, …) finishes. The explorer's edge can also be dragged with the mouse.
