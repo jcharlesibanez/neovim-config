@@ -682,6 +682,25 @@ local function glow_job(c, k)
   job.out = glow_path(k)
   return job
 end
+-- typeset verse k's glowing copy ahead of time (cb(true) once it exists)
+local glow_waiters = {}
+local function prepare_glow(c, k, cb)
+  cb = cb or function() end
+  if not (state.dir and state.L) or c ~= state.chapter then return cb(false) end
+  local out, dir = glow_path(k), state.dir
+  if vim.uv.fs_stat(out) then return cb(true) end
+  if glow_pending[out] then table.insert(glow_waiters[out], cb); return end
+  local job = glow_job(c, k)
+  if not job then return cb(false) end
+  glow_pending[out], glow_waiters[out] = true, { cb }
+  img.typeset(dir, { job }, function()
+    local ws = glow_waiters[out] or {}
+    glow_pending[out], glow_waiters[out] = nil, nil
+    local ok = vim.uv.fs_stat(out) ~= nil
+    for _, f in ipairs(ws) do f(ok) end
+  end)
+end
+
 local function want_glow()
   local pl, w = player.playing, {}
   if not (pl and state.image_mode and pl.chapter == state.chapter and state.dir) or state.pending then return w end
@@ -713,14 +732,7 @@ local function apply_glow()
         state.glowing[k] = im
         if ui_ready() then img.show(im.id, im.path, im.cols, im.rows) end
       end
-      if vim.uv.fs_stat(out) then swap()
-      elseif not glow_pending[out] then
-        local job = glow_job(c, k)
-        if job then
-          glow_pending[out] = true
-          img.typeset(dir, { job }, function() glow_pending[out] = nil; if vim.uv.fs_stat(out) then swap() end end)
-        end
-      end
+      prepare_glow(c, k, function(ok) if ok then swap() end end)
     end
   end
 end
@@ -736,8 +748,8 @@ local function refresh_marks()
     local line = vim.api.nvim_win_get_cursor(win)[1]
     if line >= (state.starts[1] or 1) and not on_ending(line) then
       local v = verse_at(line)
-      -- the verse being recited is marked by its glow alone
-      if not want_glow()[v] then cursor_mark = highlight_block("QuranCurrent", v) end
+      -- while reciting (or paused) the recited verse is marked by its glow alone
+      if not player.session then cursor_mark = highlight_block("QuranCurrent", v) end
       remember(v)
     end
   end
@@ -828,7 +840,7 @@ local function show_verse(v)
   center_verse(vim.fn.bufwinid(state.buf or -1), v)
 end
 
-function M.stop()
+function M.stop(restarting)
   local was = player.playing
   player.session = nil
   player.queue = {}
@@ -839,6 +851,7 @@ function M.stop()
     pcall(function() player.proc:kill("sigterm") end)
   end
   player.proc = nil
+  if restarting == true then return end -- M.play starts the next verse at once; no flash of the plain marks
   refresh_marks()
   if was then status("") end
 end
@@ -861,9 +874,12 @@ local function play_next(session)
     refresh_marks()
     status(item.basmala and ("▶ %s · basmala"):format(load().chapters[item.chapter].name)
       or ("▶ %d:%d   " .. RECITER .. "   ␣ pause · s stop"):format(item.chapter, item.verse))
-    for i = 1, 2 do -- fetch ahead
+    for i = 1, 2 do -- fetch ahead, and typeset the next verses' glow
       local n = player.queue[i]
-      if n and not n.basmala then fetch(n.chapter, n.verse, function() end) end
+      if n and not n.basmala then
+        fetch(n.chapter, n.verse, function() end)
+        if n.chapter == state.chapter then prepare_glow(n.chapter, n.verse) end
+      end
     end
     player.proc = vim.system({ "afplay", path }, {}, function()
       vim.schedule(function()
@@ -877,7 +893,7 @@ end
 
 -- Recite verses `from`…`to` (default: to the end of the surah) of the surah on screen.
 function M.play(from, to)
-  M.stop()
+  M.stop(true)
   local c = state.chapter
   local count = load().chapters[c].count
   local session = {}
