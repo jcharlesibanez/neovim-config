@@ -4,7 +4,7 @@
 --   j / k         next / previous verse (counts work; runs on into the next / previous surah)
 --   ]] / [[       next / previous surah
 --   <leader>ff    pick a surah        <leader>fg   search the text (English or Arabic)
---   <CR>          recite from the verse under the cursor (Mishary Alafasy, the quran.com default)
+--   <CR>          recite from the verse under the cursor (Mahmoud Khalil Al-Husary, as on quran.com)
 --   <CR> (visual) recite just the selected verses
 --   <Space>       pause / resume      <Esc> / s    stop reciting       q   close
 --   b / B         bookmark this verse / pick a bookmark
@@ -19,8 +19,11 @@ local img = require("dreamcore.quran_img")
 
 local M = {}
 local DATA = vim.fn.stdpath("config") .. "/assets/quran/quran.json"
-local AUDIO_URL = "https://verses.quran.com/Alafasy/mp3/%03d%03d.mp3"
-local AUDIO_DIR = vim.fn.stdpath("cache") .. "/quran/Alafasy"
+-- Mahmoud Khalil Al-Husary (Murattal), quran.com's recitation 6, from its audio mirror at 128 kbps
+-- (quran.com itself streams the same recitation at 64 kbps).
+local RECITER = "Mahmoud Khalil Al-Husary"
+local AUDIO_URL = "https://mirrors.quranicaudio.com/everyayah/Husary_128kbps/%03d%03d.mp3"
+local AUDIO_DIR = vim.fn.stdpath("cache") .. "/quran/Husary"
 local ns = vim.api.nvim_create_namespace("quran")
 local ns_cur = vim.api.nvim_create_namespace("quran_cursor")
 
@@ -632,7 +635,7 @@ local function show_chapter(n, v)
 end
 
 -- ── Audio ────────────────────────────────────────────────────────────────────
--- Mishary Alafasy, verse by verse: the same files quran.com plays. They're cached, and the next
+-- Al-Husary, verse by verse (see RECITER above). They're cached, and the next
 -- two verses are fetched while one plays so there's no wait between them.
 local function audio_file(c, v) return ("%s/%03d%03d.mp3"):format(AUDIO_DIR, c, v) end
 
@@ -694,7 +697,7 @@ local function play_next(session)
     if item.chapter == state.chapter and not state.pending then show_verse(item.basmala and 0 or item.verse) end
     refresh_marks()
     status(item.basmala and ("▶ %s · basmala"):format(load().chapters[item.chapter].name)
-      or ("▶ %d:%d   Mishary Alafasy   ␣ pause · s stop"):format(item.chapter, item.verse))
+      or ("▶ %d:%d   " .. RECITER .. "   ␣ pause · s stop"):format(item.chapter, item.verse))
     for i = 1, 2 do -- fetch ahead
       local n = player.queue[i]
       if n and not n.basmala then fetch(n.chapter, n.verse, function() end) end
@@ -732,7 +735,7 @@ function M.toggle_pause()
   local it = player.playing
   if it then
     status(player.paused and ("⏸ %d:%d   paused   ␣ resume · s stop"):format(it.chapter, it.verse)
-      or ("▶ %d:%d   Mishary Alafasy   ␣ pause · s stop"):format(it.chapter, it.verse))
+      or ("▶ %d:%d   " .. RECITER .. "   ␣ pause · s stop"):format(it.chapter, it.verse))
   end
 end
 
@@ -1218,7 +1221,7 @@ local function header_job(px, L, dir)
       rtl = true, align = "center", after = 0, gap = ch * 0.1 },
     { text = "THE NOBLE QURAN", font = st.en_font, size = ch * 0.78, x = 0, width = px, color = st.color, kern = 5,
       align = "center", after = 1, gap = ch * 0.35 },
-    { text = "Saheeh International  ·  recited by Mishary Alafasy", font = "Palatino-Italic", size = ch * 0.68, x = 0,
+    { text = "Saheeh International  ·  recited by Mahmoud Khalil Al-Husary", font = "Palatino-Italic", size = ch * 0.68, x = 0,
       width = px, color = st.dim, align = "center", after = 2, gap = ch * 0.25 },
     { text = "──────────────              ──────────────", font = st.en_font, size = ch * 0.7, x = 0, width = px,
       color = st.dim, align = "center", after = 3, gap = ch * 0.75 },
