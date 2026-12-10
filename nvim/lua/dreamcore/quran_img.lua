@@ -15,6 +15,7 @@ local VERSION = "v18" -- bump to throw away cached images after changing the typ
 
 M.style = {
   color = "#ff4d4d", dim = "#9a4a4a",
+  glow = 0.45, glow_alpha = 0.85, -- the recited verse's glow: blur radius in cells, strength
   en_font = "Palatino-Roman", en_bold = "Palatino-Bold", ar_font = "KFGQPCHAFSUthmanicScript-Regula", bism_font = "Damascus",
   en_scale = 1.4, ar_scale = 2.0, -- font size as a multiple of the terminal's cell height
   glyph_scale = 1.15, glyph_line = 1.12, -- quran.com's page fonts (QCF V2), relative to ar_scale

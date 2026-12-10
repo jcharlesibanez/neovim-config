@@ -475,6 +475,7 @@ local function render_images(c, L, dir, rows)
   end
   vim.api.nvim_buf_set_name(buf, ("quran://%d %s"):format(c, q.chapters[c].name))
   state.image_mode = true
+  state.L, state.dir, state.glowing = L, dir, {}
   img.forget() -- a full redraw may have cleared the terminal's copies
   show_visible()
 end
@@ -664,6 +665,66 @@ local function show_ending(win)
   end)
 end
 
+-- The recited verse glows: a copy of its image with a soft halo behind the Arabic, in the
+-- glyphs' own shape (typeset on demand, then cached), shown in place of the plain one.
+-- k = 0 is the header (its basmala), k = v is verse v.
+local glow_pending = {}
+local function glow_path(k)
+  return ("%s/%03d_%03d_glow.png"):format(state.dir, state.chapter, k)
+end
+local function glow_job(c, k)
+  local L, st = state.L, img.style
+  local job = vim.deepcopy(jobs_for(c, L, state.dir, not state.dir:match("%-hafs$"))[k + 1])
+  -- the Arabic: verse blocks are key, Arabic, English; the header's basmala is its last block
+  local b = job.blocks[k == 0 and #job.blocks or 2]
+  if k == 0 and c == 9 then return nil end
+  b.glow, b.glowAlpha = L.ch * st.glow, st.glow_alpha
+  job.out = glow_path(k)
+  return job
+end
+local function want_glow()
+  local pl, w = player.playing, {}
+  if not (pl and state.image_mode and pl.chapter == state.chapter and state.dir) or state.pending then return w end
+  if pl.basmala then w[0] = true
+  elseif pl.chapter == 1 and pl.verse == 1 then w[0], w[1] = true, true -- Al-Fatihah's two basmalas
+  else w[pl.verse] = true end
+  return w
+end
+local function apply_glow()
+  if not (state.image_mode and state.images and state.dir) then return end
+  local c, w = state.chapter, want_glow()
+  state.glowing = state.glowing or {}
+  for k, im in pairs(state.glowing) do -- back to plain
+    if not w[k] then
+      state.glowing[k] = nil
+      im.path = im.plain
+      if ui_ready() then img.show(im.id, im.path, im.cols, im.rows) end
+    end
+  end
+  for k in pairs(w) do
+    local im = state.images[k + 1]
+    if im and not state.glowing[k] then
+      local out, dir = glow_path(k), state.dir
+      local function swap()
+        -- still wanted, and still the same surah on screen?
+        if state.dir ~= dir or state.chapter ~= c or not want_glow()[k] or state.glowing[k] then return end
+        im.plain = im.plain or im.path
+        im.path = out
+        state.glowing[k] = im
+        if ui_ready() then img.show(im.id, im.path, im.cols, im.rows) end
+      end
+      if vim.uv.fs_stat(out) then swap()
+      elseif not glow_pending[out] then
+        local job = glow_job(c, k)
+        if job then
+          glow_pending[out] = true
+          img.typeset(dir, { job }, function() glow_pending[out] = nil; if vim.uv.fs_stat(out) then swap() end end)
+        end
+      end
+    end
+  end
+end
+
 local function refresh_marks()
   if not (state.buf and vim.api.nvim_buf_is_valid(state.buf)) then return end
   if state.loading or state.mode == "home" then return show_visible() end -- nothing to mark there
@@ -675,12 +736,14 @@ local function refresh_marks()
     local line = vim.api.nvim_win_get_cursor(win)[1]
     if line >= (state.starts[1] or 1) and not on_ending(line) then
       local v = verse_at(line)
-      cursor_mark = highlight_block("QuranCurrent", v)
+      -- the verse being recited is marked by its glow alone
+      if not want_glow()[v] then cursor_mark = highlight_block("QuranCurrent", v) end
       remember(v)
     end
   end
   local pl = player.playing
-  if pl and pl.chapter == state.chapter then
+  apply_glow()
+  if pl and pl.chapter == state.chapter and not state.image_mode then -- text mode: a highlight instead
     if pl.chapter == 1 and pl.verse == 1 then -- Al-Fatihah's basmala: the header's and verse 1
       playing_mark = vim.api.nvim_buf_set_extmark(state.buf, ns_cur, 0, 0,
         { end_row = next_start(1) - 2, end_col = 0, hl_group = "QuranPlaying", hl_eol = true, priority = 20 })

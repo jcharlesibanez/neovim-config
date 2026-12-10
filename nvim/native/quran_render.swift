@@ -22,6 +22,9 @@ struct Block: Codable {
   var gap: Double? = 0              // space between it and the block it follows
   var supColor: String? = nil       // colour of [[^n]] footnote markers, drawn as superscripts
   var fontFile: String? = nil       // load the font from this file first (quran.com's page fonts)
+  var glow: Double? = nil           // blur radius (px) of a soft glow behind the glyphs, in their shape
+  var glowAlpha: Double? = 0.6
+  var glowColor: String? = nil      // default: the text colour
 }
 
 // Font files are loaded for this run only (no system install needed), each once.
@@ -219,6 +222,20 @@ for job in jobs {
   for (i, t) in texts.enumerated() {
     let b = job.blocks[i]
     let rect = NSRect(x: b.x, y: (job.padTop ?? 0) + vshift + tops[i], width: b.width, height: heights[i] + 50)
+    if let g = b.glow {
+      // the glow is the glyphs' own shadow, blurred, with no offset: a wide faint halo, then a
+      // tighter one, so it hugs every stroke and fades out softly
+      for (radius, alpha) in [(g, b.glowAlpha ?? 0.6), (g * 0.4, (b.glowAlpha ?? 0.6) * 0.6)] {
+        NSGraphicsContext.saveGraphicsState()
+        let sh = NSShadow()
+        sh.shadowOffset = .zero
+        sh.shadowBlurRadius = CGFloat(radius)
+        sh.shadowColor = color(b.glowColor ?? b.color, alpha)
+        sh.set()
+        t.draw(with: rect, options: opts)
+        NSGraphicsContext.restoreGraphicsState()
+      }
+    }
     t.draw(with: rect, options: opts)
   }
   grid?(job.padTop ?? 0)
