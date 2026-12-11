@@ -349,10 +349,9 @@ function jobs_for(c, L, dir, glyphs)
       font = st.en_font, size = E * 0.72, x = 0, width = L.full_px, color = st.dim, align = "center",
       after = 1, gap = L.ch * 0.15 },
   }
-  if ch.n ~= 9 then
+  if ch.n ~= 9 and ch.n ~= 1 then
     -- U+FDFD: the whole basmala as one calligraphic glyph (Damascus draws it as a single sweep).
-    -- Every surah but At-Tawbah, which has none. Al-Fatihah has it too, though its verse 1 is
-    -- the basmala itself: reciting 1:1 lights up both.
+    -- Not on At-Tawbah, which has none, nor Al-Fatihah, whose verse 1 is the basmala itself.
     blocks[#blocks + 1] = { text = "\u{FDFD}", font = st.bism_font, size = ars * 2.3,
       x = 0, width = L.full_px, color = st.color, rtl = true, align = "center", after = 2, gap = L.ch * 1.5 }
   end
@@ -680,7 +679,7 @@ local function glow_job(c, k)
   local job = vim.deepcopy(jobs_for(c, L, state.dir, not state.dir:match("%-hafs$"))[k + 1])
   -- the Arabic: verse blocks are key, Arabic, English; the header's basmala is its last block
   local b = job.blocks[k == 0 and #job.blocks or 2]
-  if k == 0 and c == 9 then return nil end
+  if k == 0 and (c == 9 or c == 1) then return nil end -- no basmala in these headers
   b.glow, b.glowAlpha = L.ch * st.glow, st.glow_alpha
   job.out = glow_path(k)
   return job
@@ -707,9 +706,7 @@ end
 local function want_glow()
   local pl, w = player.playing, {}
   if not (pl and state.image_mode and pl.chapter == state.chapter and state.dir) or state.pending then return w end
-  if pl.basmala then w[0] = true
-  elseif pl.chapter == 1 and pl.verse == 1 then w[0], w[1] = true, true -- Al-Fatihah's two basmalas
-  else w[pl.verse] = true end
+  if pl.basmala then w[0] = true else w[pl.verse] = true end
   return w
 end
 local function apply_glow()
@@ -759,10 +756,7 @@ local function refresh_marks()
   local pl = player.playing
   apply_glow()
   if pl and pl.chapter == state.chapter and not state.image_mode then -- text mode: a highlight instead
-    if pl.chapter == 1 and pl.verse == 1 then -- Al-Fatihah's basmala: the header's and verse 1
-      playing_mark = vim.api.nvim_buf_set_extmark(state.buf, ns_cur, 0, 0,
-        { end_row = next_start(1) - 2, end_col = 0, hl_group = "QuranPlaying", hl_eol = true, priority = 20 })
-    elseif pl.basmala then
+    if pl.basmala then
       local e = (state.starts[1] or 2) - 2
       if e >= 0 then
         playing_mark = vim.api.nvim_buf_set_extmark(state.buf, ns_cur, 0, 0,
@@ -878,15 +872,7 @@ local function play_next(session)
     if session.hooks then
       session.hooks.item(item)
     elseif item.chapter == state.chapter and not state.pending then
-      if item.chapter == 1 and item.verse == 1 then
-        -- Al-Fatihah's basmala: show the header too, but the cursor stays on verse 1, so j/k
-        -- count from 1:1 (from the header, j would recite 1:1 again)
-        show_verse(0)
-        local win = vim.fn.bufwinid(state.buf)
-        if win ~= -1 and state.starts[1] then vim.api.nvim_win_set_cursor(win, { state.starts[1], 0 }) end
-      else
-        show_verse(item.basmala and 0 or item.verse)
-      end
+      show_verse(item.basmala and 0 or item.verse)
     end
     if not session.hooks then refresh_marks() end
     status(item.basmala and ("▶ %s · basmala"):format(load().chapters[item.chapter].name)
