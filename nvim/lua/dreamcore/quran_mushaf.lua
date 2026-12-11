@@ -3,7 +3,8 @@
 -- as printed, in quran.com's page fonts), then the back cover. The leaves you've read pile up on
 -- the right, the rest on the left. Pictures come from native/mushaf_render.swift.
 --
---   l / h  (j / k, arrows)   next / previous spread (counts work)
+--   h / l  (← / →)           next / previous spread: an Arabic book opens from the right, so
+--                            going on moves leftward (counts work; j / k also turn forward / back)
 --   ]] / [[                  next / previous surah        gg / G   cover / back cover
 --   <CR>                     recite from the top of the right-hand page (turns the pages itself;
 --                            the recited verse glows)
@@ -247,7 +248,7 @@ local function put(path, sz)
 end
 
 local function describe(view)
-  if view == 0 then return "The cover · l opens the book" end
+  if view == 0 then return "The cover · h opens the book" end
   if view == LAST then return "The back cover" end
   local r = 2 * view - 1
   local q = data()
@@ -388,8 +389,8 @@ end
 
 local function setup_buffer(buf)
   local map = function(lhs, fn, desc) vim.keymap.set("n", lhs, fn, { buffer = buf, desc = desc, nowait = true }) end
-  for _, k in ipairs({ "l", "j", "<Right>", "<Down>", "<PageDown>" }) do map(k, turn(1), "Next spread") end
-  for _, k in ipairs({ "h", "k", "<Left>", "<Up>", "<PageUp>" }) do map(k, turn(-1), "Previous spread") end
+  for _, k in ipairs({ "h", "j", "<Left>", "<Down>", "<PageDown>" }) do map(k, turn(1), "Next spread") end
+  for _, k in ipairs({ "l", "k", "<Right>", "<Up>", "<PageUp>" }) do map(k, turn(-1), "Previous spread") end
   map("]]", surah_step(1), "Next surah")
   map("[[", surah_step(-1), "Previous surah")
   map("gg", function() show(0) end, "Cover")
