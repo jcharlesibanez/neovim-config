@@ -12,6 +12,7 @@
 --   y             copy the verse (Arabic, English, reference)
 --   K             the translator's footnotes for this verse
 --   w             word by word: each Arabic word with its transliteration and meaning
+--   m             this verse in the mushaf: the printed book, page by page (dreamcore/quran_mushaf.lua)
 --   H             back to the home screen
 -- :quran (or `nvim quran` from a shell) opens the home screen: continue where you left off, your
 -- recent surahs, browse, search, bookmarks. :quran 2:255, :quran juz 30, :quran page 604 jump.
@@ -46,6 +47,7 @@ local function load()
   f:close()
   return Q
 end
+M.data = load
 
 -- ── Saved position + bookmarks ──────────────────────────────────────────────────
 -- Several Neovims can have the reader open at once, so the file is never just overwritten: every
@@ -145,6 +147,7 @@ local function set_hl()
   hl("QuranFloatBorder", { fg = "#5a2a2a", bg = "#000000" })
   hl("QuranFloatTitle", { fg = "#ff4d4d", bg = "#000000", bold = true })
 end
+M.set_hl = set_hl
 
 local function arabic_digits(n)
   return (tostring(n):gsub("%d", function(d) return vim.fn.nr2char(0x0660 + tonumber(d)) end))
@@ -842,6 +845,7 @@ end
 
 function M.stop(restarting)
   local was = player.playing
+  local session = player.session
   player.session = nil
   player.queue = {}
   player.playing = nil
@@ -851,6 +855,7 @@ function M.stop(restarting)
     pcall(function() player.proc:kill("sigterm") end)
   end
   player.proc = nil
+  if session and session.hooks then session.hooks.stop() end -- another view's recitation (the mushaf)
   if restarting == true then return end -- M.play starts the next verse at once; no flash of the plain marks
   refresh_marks()
   if was then status("") end
@@ -870,7 +875,9 @@ local function play_next(session)
       return M.stop()
     end
     player.playing = item
-    if item.chapter == state.chapter and not state.pending then
+    if session.hooks then
+      session.hooks.item(item)
+    elseif item.chapter == state.chapter and not state.pending then
       if item.chapter == 1 and item.verse == 1 then
         -- Al-Fatihah's basmala: show the header too, but the cursor stays on verse 1, so j/k
         -- count from 1:1 (from the header, j would recite 1:1 again)
@@ -881,14 +888,15 @@ local function play_next(session)
         show_verse(item.basmala and 0 or item.verse)
       end
     end
-    refresh_marks()
+    if not session.hooks then refresh_marks() end
     status(item.basmala and ("▶ %s · basmala"):format(load().chapters[item.chapter].name)
       or ("▶ %d:%d   " .. RECITER .. "   ␣ pause · s stop"):format(item.chapter, item.verse))
     for i = 1, 2 do -- fetch ahead, and typeset the next verses' glow
       local n = player.queue[i]
       if n and not n.basmala then
         fetch(n.chapter, n.verse, function() end)
-        if n.chapter == state.chapter then prepare_glow(n.chapter, n.verse) end
+        if session.hooks then session.hooks.ahead(n)
+        elseif n.chapter == state.chapter then prepare_glow(n.chapter, n.verse) end
       end
     end
     player.proc = vim.system({ "afplay", path }, {}, function()
@@ -914,6 +922,17 @@ function M.play(from, to)
   for v = from, math.min(to or count, count) do
     player.queue[#player.queue + 1] = { chapter = c, verse = v }
   end
+  play_next(session)
+end
+
+-- Recite `items` ({ chapter, verse } or { chapter, basmala = true }) for another view: the
+-- mushaf. hooks.item(item) as each begins, hooks.ahead(item) for the next ones (to prepare),
+-- hooks.stop() when the recitation ends or is stopped.
+function M.recite(items, hooks)
+  M.stop(true)
+  local session = { hooks = hooks }
+  player.session = session
+  player.queue = items
   play_next(session)
 end
 
@@ -1251,6 +1270,10 @@ local function setup_buffer(buf)
   map("n", "y", M.yank, "Copy this verse")
   map("n", "K", M.footnotes, "Footnotes")
   map("n", "w", M.word_by_word, "Word by word")
+  map("n", "m", function()
+    local v = cur_verse() or 1
+    require("dreamcore.quran_mushaf").open(tonumber(load().verses[state.chapter][v].page))
+  end, "This verse in the mushaf")
 
   local g = vim.api.nvim_create_augroup("quran_buf", { clear = true })
   vim.api.nvim_create_autocmd("CursorMoved", { group = g, buffer = buf, callback = refresh_marks })
@@ -1313,6 +1336,8 @@ function M.open(arg)
   load()
   local c, v = 1, nil
   arg = vim.trim(arg or "")
+  local word, page = arg:lower():match("^(%a+)%s*(%d*)$")
+  if word == "mushaf" then return require("dreamcore.quran_mushaf").open(tonumber(page)) end
   local kind, num = arg:lower():match("^(%a+)%s*(%d+)$")
   if kind == "juz" or kind == "page" then
     c, v = find_by(kind, tonumber(num))
@@ -1396,6 +1421,7 @@ function Home.items()
     { kind = "bookmarks", title = "Bookmarks", ar = "العلامات",
       hint = nb == 0 and "None yet · b marks a verse" or (nb == 1 and "1 verse" or nb .. " verses") },
     { kind = "fatihah", title = "From the beginning", ar = "الفاتحة", hint = "Al-Fatihah · The Opener" },
+    { kind = "mushaf", title = "The mushaf", ar = "المصحف", hint = "The printed book, cover to back" },
   })
   return items
 end
@@ -1583,7 +1609,8 @@ function Home.activate()
   elseif it.kind == "fatihah" then show_chapter(1)
   elseif it.kind == "surahs" then M.pick_chapter()
   elseif it.kind == "search" then M.search()
-  elseif it.kind == "bookmarks" then M.pick_bookmark() end
+  elseif it.kind == "bookmarks" then M.pick_bookmark()
+  elseif it.kind == "mushaf" then require("dreamcore.quran_mushaf").open() end
 end
 
 function Home.show()
@@ -1673,7 +1700,7 @@ end
 
 function M.setup()
   vim.api.nvim_create_user_command("Quran", function(o) M.open(o.args) end,
-    { nargs = "*", desc = "Open the Quran (:Quran, :Quran 2:255, :Quran juz 30, :Quran page 604)" })
+    { nargs = "*", desc = "Open the Quran (:Quran, :Quran 2:255, :Quran juz 30, :Quran page 604, :Quran mushaf)" })
   -- lowercase :quran works too (user commands must start uppercase, so expand it on the fly)
   vim.cmd([[cnoreabbrev <expr> quran getcmdtype() == ':' && getcmdline() =~# '^quran' ? 'Quran' : 'quran']])
   vim.api.nvim_create_autocmd("ColorScheme", { callback = set_hl })
