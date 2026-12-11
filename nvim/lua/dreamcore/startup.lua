@@ -20,7 +20,8 @@ end
 local function open_directory(win, path, back)
   local opts = {
     cwd = path,
-    on_show = function()
+    on_show = function(picker)
+      require('dreamcore.clearpicker').apply(picker)
       ascii.show(win, require('dreamcore.loji'), {
         DreamcoreLojiShadow = '.,:;_-',
         DreamcoreLojiMid = '=+*~^/\\|',
