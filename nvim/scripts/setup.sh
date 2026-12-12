@@ -7,7 +7,7 @@
 #    :refresh restart Neovim in place.
 # 2. Makes sure ~/.local/bin comes first on PATH (adds one line to ~/.zshrc and/or ~/.bashrc
 #    if it isn't already there), so typing `nvim` goes through the wrapper.
-# 3. Installs the λambda app with the λ icon (scripts/logo/install.sh).
+# 3. Installs the Alif app with the ا icon (scripts/logo/install.sh).
 # 4. Says what's still missing for the memory diagram and the tutor.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -20,14 +20,14 @@ chmod +x "$here/refresh/nvim"
 echo "linked ~/.local/bin/nvim → scripts/refresh/nvim"
 
 # 2. PATH
-line='export PATH="$HOME/.local/bin:$PATH" # λambda: nvim wrapper for :refresh'
+line='export PATH="$HOME/.local/bin:$PATH" # Alif: nvim wrapper for :refresh'
 rcs=()
 $mac && rcs+=("$HOME/.zshrc")
 [[ -f $HOME/.bashrc ]] && rcs+=("$HOME/.bashrc")
 [[ -f $HOME/.zshrc && ! " ${rcs[*]} " =~ " $HOME/.zshrc " ]] && rcs+=("$HOME/.zshrc")
 for rc in "${rcs[@]}"; do
   touch "$rc"
-  if ! grep -qF 'λambda: nvim wrapper' "$rc"; then
+  if ! grep -qF 'nvim wrapper for :refresh' "$rc"; then
     printf '\n%s\n' "$line" >> "$rc"
     echo "added ~/.local/bin to PATH in ${rc/#$HOME/\~}"
   fi
@@ -39,7 +39,7 @@ bash "$here/logo/install.sh"
 # 4. what's missing
 missing=()
 command -v ghostty >/dev/null || [[ -d /Applications/Ghostty.app ]] || command -v kitty >/dev/null \
-  || missing+=("Ghostty or kitty for images (intro, LaTeX preview, Codex logo): ghostty.org/download or sw.kovidgoyal.net/kitty")
+  || missing+=("Ghostty or kitty for images (LaTeX preview, Codex logo): ghostty.org/download or sw.kovidgoyal.net/kitty")
 if $mac; then
   { command -v clang++ >/dev/null && command -v lldb >/dev/null; } || missing+=("clang + lldb for the memory diagram: xcode-select --install")
   command -v ollama >/dev/null || [[ -d /Applications/Ollama.app ]] || missing+=("Ollama for the tutor: brew install ollama, then in Neovim /tutor download")

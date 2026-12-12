@@ -1,6 +1,6 @@
 # Versioning
 
-Every commit to the Neovim config gets a version tag, `vX.Y.Z`. `:Update` (or `:update`)
+Every commit to Alif gets a version tag, `vX.Y.Z`. `:Update` (or `:update`)
 reads that tag to show which version you're on, so read this before you commit.
 
 ## Which number to bump
@@ -12,22 +12,6 @@ reads that tag to show which version you're on, so read this before you commit.
 | Big overhaul that changes how the config feels to use | **major** (first number) | v2.3.1 → v3.0.0 |
 
 If you're not sure between patch and minor, pick patch. Bumping minor or major resets the numbers after it to 0.
-
-## Major versions have names
-
-Each major version has a name. `:Update` shows it after the number, e.g. `v2.3.1 Delta`.
-
-| Major | Name |
-|---|---|
-| v2 | Delta |
-| v3 | Lambda |
-
-To start a new major:
-1. Pick a name.
-2. Add it to `M.codenames` in [nvim/lua/dreamcore/workbench.lua](nvim/lua/dreamcore/workbench.lua). For example, `{ [2] = 'Delta', [3] = 'YourName' }`.
-3. Add it to the table above.
-
-In git, only the **first** tag of a major carries the name (`v2.0.0 Delta: …`). Later tags in that major are plain (`v2.3.1: …`).
 
 ## How to commit
 
@@ -57,7 +41,7 @@ bash ~/.config/nvim/scripts/setup.sh
 ```
 
 It links the `nvim` wrapper that `:refresh` needs, puts `~/.local/bin` first on PATH,
-installs the λambda app with its icon, and lists what's still missing.
+installs the Alif app with its icon, and lists what's still missing.
 
 What each platform uses:
 
@@ -65,6 +49,6 @@ What each platform uses:
 |---|---|---|
 | Memory diagram | g++ + gdb | clang + lldb (`xcode-select --install`) |
 | Tutor | Ollama, 30B model if there's ≥24 GB of memory | Ollama (`brew install ollama`), 9B model on 16 GB |
-| App icon | `.desktop` launcher | `~/Applications/λambda.app` |
+| App icon | `.desktop` launcher | `~/Applications/Alif.app` |
 
 On macOS, if the diagram says lldb couldn't start the program, run `sudo DevToolsSecurity -enable` once.
