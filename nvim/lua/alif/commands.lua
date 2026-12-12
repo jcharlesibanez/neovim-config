@@ -20,6 +20,9 @@ local LIST = {
     { ':build', 'build the CMake project, errors in the quickfix list' },
     { ':start  :stop  :web', 'website: start or restart it, stop it, open it' },
     { ':lazygit', 'open lazygit' },
+    { ':AITrace  :AIHistory', 'Enter traces a line, or Space gh for the current line' },
+    { ':AISession [topic]', 'browse records or start one · :AITurn adds a turn' },
+    { ':AILink [turn]', 'copy Git trailers to register a' },
     { ':termrestart', 'restart the <leader>t terminal' },
   } },
   { 'Quran', {

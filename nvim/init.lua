@@ -251,6 +251,7 @@ require("alif.toast").setup()
 require("alif.arche").setup() -- .arc files: filetype, `arche check` errors inline (:diag draws their reasoning)
 require("alif.studymode").setup()
 require("alif.focus").setup() -- :focus: just the code, a breathing ا Pomodoro timer
+require("alif.sessions").setup()
 require("alif.commands").setup() -- :commands lists everything this config adds
 require("alif.refresh").setup() -- :refresh restarts in place with the latest config; auto-update
 require("alif.cppsemi").setup() -- class/struct/union/enum bodies close with `};` by themselves
