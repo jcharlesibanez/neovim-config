@@ -36,7 +36,7 @@ return {
       vim.lsp.config("pyright", {
         before_init = function(_, config)
           config.settings = vim.tbl_deep_extend("force", config.settings or {}, {
-            python = { pythonPath = require("dreamcore.workbench").python(config.root_dir or vim.fn.getcwd()) },
+            python = { pythonPath = require("alif.workbench").python(config.root_dir or vim.fn.getcwd()) },
           })
         end,
       })

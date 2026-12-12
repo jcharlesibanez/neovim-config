@@ -1,7 +1,7 @@
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
-require("dreamcore.startup").setup()
+require("alif.startup").setup()
 
 -- A comfortable, mouse-friendly editing baseline.
 vim.opt.termguicolors = true
@@ -67,7 +67,7 @@ vim.api.nvim_create_autocmd("SwapExists", {
     end
     if note then
       vim.schedule(function()
-        require("dreamcore.toast").show(note, { id = "swap", color = "#8b949e", timeout = 5000 })
+        require("alif.toast").show(note, { id = "swap", color = "#8b949e", timeout = 5000 })
       end)
     end
   end,
@@ -163,17 +163,17 @@ end, { desc = 'Restart the <leader>t terminal' })
 vim.cmd([[cnoreabbrev <expr> termrestart getcmdtype() == ':' && getcmdline() ==# 'termrestart' ? 'TermRestart' : 'termrestart']])
 
 -- AI agent panels: Claude Code (<leader>cc) and Codex (<leader>co). Opening one minimizes the
--- other to a badge in the top right. See dreamcore/agents.lua.
-require('dreamcore.agents').setup()
+-- other to a badge in the top right. See alif/agents.lua.
+require('alif.agents').setup()
 
--- :Quran — reader with Saheeh International + Arabic, recitation on <CR>. See dreamcore/quran.lua.
-require('dreamcore.quran').setup()
+-- :Quran — reader with Saheeh International + Arabic, recitation on <CR>. See alif/quran.lua.
+require('alif.quran').setup()
 
 -- <leader>= : resize mode for the window you're in. Keep tapping, no leader needed:
 --   h / ←  narrower    l / →  wider    k / ↑  taller    j / ↓  shorter    =  make all even
 -- Any other key (Esc, Enter, …) finishes. The explorer's edge can also be dragged with the mouse.
 vim.keymap.set('n', '<leader>=', function()
-  local toast = require('dreamcore.toast')
+  local toast = require('alif.toast')
   toast.show('Resize: h/l narrower/wider, j/k shorter/taller, = even, Esc done',
     { id = 'resize', color = '#ffffff', timeout = false, order = 100 })
   local left, right, up, down = vim.keycode('<Left>'), vim.keycode('<Right>'), vim.keycode('<Up>'), vim.keycode('<Down>')
@@ -245,17 +245,15 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   callback = function() vim.highlight.on_yank({ higroup = "IncSearch", timeout = 180 }) end,
 })
 
-require("dreamcore.webdev").setup()
-require("dreamcore.workbench").setup()
-require("dreamcore.folds").setup()
-require("dreamcore.toast").setup()
-require("dreamcore.arche").setup() -- .arc files: filetype, `arche check` errors inline (:diag draws their reasoning)
-require("dreamcore.studymode").setup()
-require("dreamcore.focus").setup() -- :focus: just the code, a breathing λ Pomodoro timer
-require("dreamcore.commands").setup() -- :commands lists everything this config adds
-require("dreamcore.refresh").setup() -- :refresh restarts in place with the latest config; auto-update
-require("dreamcore.cppsemi").setup() -- class/struct/union/enum bodies close with `};` by themselves
-require("dreamcore.deletepreview").setup()
-require("dreamcore.asmr").setup()
-require("dreamcore.music").setup()
-require("dreamcore.intro").setup() -- :Lambda plays the 2-second intro (vim.g.lambda_intro = true plays it on startup)
+require("alif.webdev").setup()
+require("alif.workbench").setup()
+require("alif.toast").setup()
+require("alif.arche").setup() -- .arc files: filetype, `arche check` errors inline (:diag draws their reasoning)
+require("alif.studymode").setup()
+require("alif.focus").setup() -- :focus: just the code, a breathing ا Pomodoro timer
+require("alif.commands").setup() -- :commands lists everything this config adds
+require("alif.refresh").setup() -- :refresh restarts in place with the latest config; auto-update
+require("alif.cppsemi").setup() -- class/struct/union/enum bodies close with `};` by themselves
+require("alif.deletepreview").setup()
+require("alif.asmr").setup()
+require("alif.music").setup()

@@ -8,7 +8,7 @@ return {
     input = { enabled = true },
     notifier = { enabled = true, timeout = 2600 },
     explorer = { enabled = true, replace_netrw = true, trash = true },
-    -- LaTeX preview (dreamcore/latex.lua): draw the whole page. snacks' default trims the white
+    -- LaTeX preview (alif/latex.lua): draw the whole page. snacks' default trims the white
     -- margins off PDFs, which leaves a narrow strip with the text jammed into its corner.
     image = { convert = { magick = {
       pdf = { "-density", 192, "{src}[{page}]", "-background", "white", "-alpha", "remove" },
@@ -21,7 +21,7 @@ return {
         explorer = {
           auto_close = false,
           -- Pickers have a solid backdrop (plugins/ui.lua); the explorer sidebar stays see-through.
-          on_show = function(picker) require('dreamcore.clearpicker').apply(picker) end,
+          on_show = function(picker) require('alif.clearpicker').apply(picker) end,
           -- Keep names in the explorer's red; the ?/✖ column still shows git status.
           -- (Otherwise untracked files take git's dim "NonText" color.)
           formatters = { file = { git_status_hl = false } },
@@ -36,8 +36,8 @@ return {
             return ret
           end,
           actions = {
-            workspace_new = function(picker) require("dreamcore.files").prompt(picker) end,
-            workspace_files = function() require('dreamcore.workbench').toggle_files() end,
+            workspace_new = function(picker) require("alif.files").prompt(picker) end,
+            workspace_files = function() require('alif.workbench').toggle_files() end,
           },
           win = {
             input = { keys = {

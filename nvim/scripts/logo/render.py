@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Renders λambda's app icon: the intro's handwritten λ in liquid glass, on a dark rounded
+"""Renders Alif's glass icon on a dark rounded
 tile with a neon-red rim and a red glow underneath.
 
-    python3 nvim/scripts/logo/render.py      # writes nvim/assets/logo/lambda-<size>.png and lambda.icns
+    python3 nvim/scripts/logo/render.py      # writes nvim/assets/logo/alif-<size>.png and alif.icns
 
-Needs only Python 3 and Pillow. The λ is the same pen path as the intro's first letter
-(scripts/lambda_intro/render.py) and is shaded the same way: a distance field to the pen
+Needs only Python 3 and Pillow. The renderer computes a distance field to the pen
 path, then each pixel inside the stroke lit as a glass tube (clear body, bright rims, a
 crisp highlight top left, a soft one on the lower rim). Here the lower rim also picks up
 the red glow from the tile, so the glass looks like it's sitting in that light.
@@ -89,11 +88,8 @@ def tile():
     return Image.alpha_composite(shadow, base), mask
 
 
-# ------------------------------------------------------------------ the λ (pen path from the intro)
-LAMBDA = [(-0.06, 1.84), (0.04, 2.0), (0.22, 1.97), (0.42, 1.58), (0.62, 1.05), (0.82, 0.5),
-          (1.0, 0.12), (1.14, 0.0), (1.28, 0.1), (1.4, 0.28)]
-LEG = [(0.62, 1.05), (0.42, 0.62), (0.2, 0.22), (-0.02, 0.0)]
-SLANT = 0.22
+ALIF = [(0.10, 2.0), (0.04, 1.65), (-0.01, 0.9), (-0.03, 0.32), (-0.10, 0.0)]
+SLANT = 0.0
 
 
 def catmull(pts, step):
@@ -113,11 +109,9 @@ def catmull(pts, step):
     return out
 
 
-# fit the glyph (x from -0.06 to 1.4 plus slant, y 0..2) into the middle of the tile
-GW = 1.46 + SLANT * 2.0
-SCALE = N * 0.6 / max(GW, 2.0)
-R = SCALE * 0.13              # tube radius: thicker than the intro's so it holds up at 32 px
-X0 = N / 2 - (GW / 2) * SCALE + 0.06 * SCALE - SLANT * 0.1 * SCALE
+SCALE = N * 0.3
+R = SCALE * 0.13
+X0 = N / 2
 Y0 = N / 2 + 1.0 * SCALE + N * 0.01
 
 
@@ -169,9 +163,8 @@ def smooth(a, b, x):
 
 def glass():
     touched = set()
-    for stroke in (LAMBDA, LEG):
-        for u, v in catmull(stroke, 0.5 / SCALE):
-            stamp(*to_px(u, v), touched)
+    for u, v in catmull(ALIF, 0.5 / SCALE):
+        stamp(*to_px(u, v), touched)
     rgba = bytearray(N * N * 4)
     cover = bytearray(N * N)
     for k in touched:
@@ -224,11 +217,10 @@ def main():
     icon = Image.alpha_composite(bg, glass())
     for s in SIZES:
         im = icon if s == N else icon.resize((s, s), Image.LANCZOS)
-        if s <= 48:  # small sizes: a touch of sharpening so the λ stays crisp
+        if s <= 48:
             im = im.filter(ImageFilter.UnsharpMask(radius=1, percent=60, threshold=0))
-        im.save(os.path.join(OUT, f"lambda-{s}.png"), optimize=True)
-    # macOS app icon (λambda.app, made by install.sh)
-    icon.save(os.path.join(OUT, "lambda.icns"), sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
+        im.save(os.path.join(OUT, f"alif-{s}.png"), optimize=True)
+    icon.save(os.path.join(OUT, "alif.icns"), sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
     print("wrote", OUT)
 
 
