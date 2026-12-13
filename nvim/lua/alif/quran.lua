@@ -808,7 +808,7 @@ end
 
 -- ── Audio ────────────────────────────────────────────────────────────────────
 -- Al-Husary, verse by verse (see RECITER above). They're cached, and the next
--- two verses are fetched while one plays so there's no wait between them.
+-- verses are fetched while one plays so there's no wait between them.
 local function audio_file(c, v) return ("%s/%03d%03d.mp3"):format(AUDIO_DIR, c, v) end
 
 local fetching = {}
@@ -833,6 +833,29 @@ local function show_verse(v)
   center_verse(vim.fn.bufwinid(state.buf or -1), v)
 end
 
+-- The verses play back to back in one native/quran_audio.swift process, so a surah sounds like
+-- one recording. A separate `afplay` per verse paused and clicked between verses; it's only the
+-- fallback when the player can't be built.
+local AUDIO_SRC = vim.fn.stdpath("config") .. "/native/quran_audio.swift"
+local AUDIO_BIN = vim.fn.stdpath("cache") .. "/quran/quran_audio"
+local AHEAD = 3 -- verses handed to the player before they start, so the next is always ready
+
+local function audio_player(cb)
+  local b, s = vim.uv.fs_stat(AUDIO_BIN), vim.uv.fs_stat(AUDIO_SRC)
+  if b and not (s and s.mtime.sec > b.mtime.sec) then return cb(true) end
+  if vim.fn.executable("swiftc") == 0 then return cb(false) end
+  vim.fn.mkdir(vim.fs.dirname(AUDIO_BIN), "p")
+  vim.system({ "swiftc", "-O", "-o", AUDIO_BIN, AUDIO_SRC }, {}, function(r)
+    vim.schedule(function() cb(r.code == 0) end)
+  end)
+end
+
+-- the basmala before a surah is 1:1's recording, shown on the surah's header
+local function recording(item)
+  if item.basmala then return 1, 1 end
+  return item.chapter, item.verse
+end
+
 function M.stop(restarting)
   local session = player.session
   player.session = nil
@@ -849,34 +872,105 @@ function M.stop(restarting)
   refresh_marks()
 end
 
+-- `item` has started playing; `upcoming` are the next ones, to fetch and typeset ahead.
+local function began(session, item, upcoming)
+  player.playing = item
+  if session.hooks then
+    session.hooks.item(item)
+  elseif item.chapter == state.chapter and not state.pending then
+    show_verse(item.basmala and 0 or item.verse)
+  end
+  if not session.hooks then refresh_marks() end
+  for i = 1, 2 do -- fetch ahead, and typeset the next verses' glow
+    local n = upcoming[i]
+    if n and not n.basmala then
+      fetch(n.chapter, n.verse, function() end)
+      if session.hooks then session.hooks.ahead(n)
+      elseif n.chapter == state.chapter then prepare_glow(n.chapter, n.verse) end
+    end
+  end
+end
+
+local function failed(ac, av)
+  vim.notify(("Quran: couldn't play the recitation of %d:%d"):format(ac, av), vim.log.levels.WARN)
+  M.stop()
+end
+
+-- Gapless: hand the player the next verses, in order, as each finishes downloading.
+local function feed(session)
+  if player.session ~= session or session.feeding then return end
+  if session.unstarted >= AHEAD or #player.queue == 0 then return end
+  local item = table.remove(player.queue, 1)
+  local ac, av = recording(item)
+  session.feeding = true
+  fetch(ac, av, function(path)
+    session.feeding = false
+    if player.session ~= session then return end
+    if not path then return failed(ac, av) end
+    session.n = session.n + 1
+    session.sent[session.n] = item
+    session.unstarted = session.unstarted + 1
+    player.proc:write(("add %d %s\n"):format(session.n, path))
+    feed(session)
+  end)
+end
+
+local function on_event(session, line)
+  if player.session ~= session then return end
+  local ev, id = line:match("^(%a+)%s*(%d*)$")
+  id = tonumber(id)
+  if ev == "start" and session.sent[id] then
+    local item = session.sent[id]
+    session.unstarted = session.unstarted - 1
+    local upcoming = {}
+    for j = id + 1, session.n do upcoming[#upcoming + 1] = session.sent[j] end
+    for _, q in ipairs(player.queue) do
+      if #upcoming >= 2 then break end
+      upcoming[#upcoming + 1] = q
+    end
+    began(session, item, upcoming)
+    feed(session)
+  elseif ev == "idle" then
+    -- finished everything; or the next verse is still downloading and starts once it's added
+    if #player.queue == 0 and not session.feeding and session.unstarted == 0 then M.stop() end
+  elseif ev == "error" and session.sent[id] then
+    failed(recording(session.sent[id]))
+  end
+end
+
+local function start_gapless(session)
+  session.n, session.sent, session.unstarted = 0, {}, 0
+  local pending = ""
+  local proc
+  proc = vim.system({ AUDIO_BIN }, {
+    stdin = true,
+    stdout = function(_, data)
+      if not data then return end
+      pending = pending .. data
+      for line in pending:gmatch("([^\n]*)\n") do
+        vim.schedule(function() on_event(session, line) end)
+      end
+      pending = pending:match("[^\n]*$")
+    end,
+  }, function()
+    vim.schedule(function()
+      if player.session == session and player.proc == proc then M.stop() end -- the player quit early
+    end)
+  end)
+  player.proc = proc
+  feed(session)
+end
+
+-- Fallback: one `afplay` per verse.
 local function play_next(session)
   if player.session ~= session then return end
   local item = table.remove(player.queue, 1)
   if not item then return M.stop() end
-  -- the basmala before a surah is 1:1's recording, shown on the surah's header
-  local ac, av = item.chapter, item.verse
-  if item.basmala then ac, av = 1, 1 end
+  local ac, av = recording(item)
   fetch(ac, av, function(path)
     if player.session ~= session then return end
-    if not path then
-      vim.notify(("Quran: couldn't download the recitation of %d:%d"):format(ac, av), vim.log.levels.WARN)
-      return M.stop()
-    end
-    player.playing = item
-    if session.hooks then
-      session.hooks.item(item)
-    elseif item.chapter == state.chapter and not state.pending then
-      show_verse(item.basmala and 0 or item.verse)
-    end
-    if not session.hooks then refresh_marks() end
-    for i = 1, 2 do -- fetch ahead, and typeset the next verses' glow
-      local n = player.queue[i]
-      if n and not n.basmala then
-        fetch(n.chapter, n.verse, function() end)
-        if session.hooks then session.hooks.ahead(n)
-        elseif n.chapter == state.chapter then prepare_glow(n.chapter, n.verse) end
-      end
-    end
+    if not path then return failed(ac, av) end
+    began(session, item, player.queue)
     player.proc = vim.system({ "afplay", path }, {}, function()
       vim.schedule(function()
         if player.session ~= session then return end -- stopped or restarted meanwhile
@@ -884,6 +978,14 @@ local function play_next(session)
         play_next(session)
       end)
     end)
+  end)
+end
+
+local function start(session)
+  audio_player(function(ok)
+    if player.session ~= session then return end
+    session.gapless = ok
+    if ok then start_gapless(session) else play_next(session) end
   end)
 end
 
@@ -900,7 +1002,7 @@ function M.play(from, to)
   for v = from, math.min(to or count, count) do
     player.queue[#player.queue + 1] = { chapter = c, verse = v }
   end
-  play_next(session)
+  start(session)
 end
 
 -- Recite `items` ({ chapter, verse } or { chapter, basmala = true }) for another view: the
@@ -911,13 +1013,18 @@ function M.recite(items, hooks)
   local session = { hooks = hooks }
   player.session = session
   player.queue = items
-  play_next(session)
+  start(session)
 end
 
 function M.toggle_pause()
-  if not player.proc then return end
+  local session = player.session
+  if not (session and player.proc) then return end
   player.paused = not player.paused
-  pcall(function() player.proc:kill(player.paused and "sigstop" or "sigcont") end)
+  if session.gapless then
+    pcall(function() player.proc:write(player.paused and "pause\n" or "resume\n") end)
+  else
+    pcall(function() player.proc:kill(player.paused and "sigstop" or "sigcont") end)
+  end
 end
 
 -- ── Pickers ──────────────────────────────────────────────────────────────────
