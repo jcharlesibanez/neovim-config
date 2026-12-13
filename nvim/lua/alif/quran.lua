@@ -1300,17 +1300,18 @@ local function setup_buffer(buf)
   vim.api.nvim_create_autocmd({ "BufWipeout", "VimLeavePre" }, { group = g, callback = function()
     if store then save_store() end
   end })
-  -- No cursor block while reading: the verse highlight shows where you are. It comes back in
+  -- No cursor block or statusline while reading: the verse highlight shows where you are. Both come back in
   -- any other window, and on the command line.
   local saved
   local function hide()
     if saved then return end
-    saved = vim.o.guicursor
+    saved = { cursor = vim.o.guicursor, status = vim.o.laststatus }
     vim.o.guicursor = "n-v-o-sm:block-QuranHiddenCursor,c-ci-cr-i-ve:ver25,r:hor20"
+    vim.o.laststatus = 0 -- no statusline under the page either
   end
   local function restore()
     if not saved then return end
-    vim.o.guicursor = saved
+    vim.o.guicursor, vim.o.laststatus = saved.cursor, saved.status
     saved = nil
   end
   vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, { group = g, buffer = buf, callback = hide })
