@@ -3,7 +3,7 @@
 Date: 2026-12-13 · Agent: Claude Code (Claude Opus 5.5)
 
 ## Summary
-The user asked for two fixes to the `:Quran` reader. The status text at the bottom of the screen is gone. Recitation now plays a surah continuously instead of stopping and starting at every verse. Nothing is left to do.
+The user asked for two fixes to the `:Quran` reader. The status text at the bottom of the screen is gone. Recitation now plays each surah from one continuous recording, downloaded in advance, instead of stopping and starting at every verse. Nothing is left to do.
 
 ## Changes
 
@@ -28,3 +28,15 @@ The user asked for two fixes to the `:Quran` reader. The status text at the bott
 **Why:** Only `afplay` is guaranteed on macOS (no mpv or ffmpeg), and it cannot queue files. A small Swift helper matches how the reader already uses native code. Joining the MP3 files into one would need every verse downloaded first, which is slow for long surahs.
 
 **Code:** `native/quran_audio.swift`; `nvim/lua/alif/quran.lua`, `audio_player`, `feed`, `on_event`, `start_gapless`, `began`, `play_next`, `M.play`, `M.recite`, `M.toggle_pause`
+
+### 3. Recite each surah from one recording, downloaded in advance
+
+**Asked:**
+> yes build the full surah version. make sure the verse selection timing also still works.
+> download the entire quran in advance.
+
+**Did:** quran.com's CDN has the same reciter as one MP3 per surah, and its API gives each verse's start and end time in milliseconds. Those times for all 6,236 verses are now bundled in `assets/quran/timings.json` (each verse ends where the next begins, which was checked). The Swift player takes a time range per verse (`add <id> <fromMs> <toMs> <path>`) and converts every range to one output format, so recordings with different sample rates can share a queue. The reader still queues one verse at a time, so highlighting, clicking a verse and reciting a selection work as before. Neighbouring ranges of one file join seamlessly. These recordings leave out the basmala, so it still comes from Al-Fatihah's first verse. `M.download_all` downloads all 114 surah recordings (about 1.2 GB) one after another when the reader opens. Playing a surah downloads that one first. Until a surah's recording is downloaded, its verses use the per-verse recordings. Tested headless: the basmala followed by 112:2–3 played with the expected lengths and stopped after the selection.
+
+**Why:** One recording per surah gives the reciter's own continuous flow. Playing it as verse ranges keeps the reader in sync without seeking or timers. The trade-off is quality: the surah recordings are 64 kbps, the per-verse ones 128 kbps.
+
+**Code:** `native/quran_audio.swift`, `read`, `add`; `nvim/lua/alif/quran.lua`, `verse_range`, `source`, `prefetch`, `M.download_all`, `feed`, `M.play`, `M.open`; `nvim/assets/quran/timings.json`
