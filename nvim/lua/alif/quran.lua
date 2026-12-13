@@ -26,6 +26,11 @@ local DATA = vim.fn.stdpath("config") .. "/assets/quran/quran.json"
 local RECITER = "Mahmoud Khalil Al-Husary"
 local AUDIO_URL = "https://mirrors.quranicaudio.com/everyayah/Husary_128kbps/%03d%03d.mp3"
 local AUDIO_DIR = vim.fn.stdpath("cache") .. "/quran/Husary"
+-- The same recitation as one recording per surah (64 kbps, without the basmala), from quran.com's
+-- CDN. assets/quran/timings.json holds where each verse starts in it (ms), from quran.com's API.
+local SURAH_URL = "https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/%d.mp3"
+local SURAH_DIR = vim.fn.stdpath("cache") .. "/quran/Husary-surah"
+local TIMINGS = vim.fn.stdpath("config") .. "/assets/quran/timings.json"
 local ns = vim.api.nvim_create_namespace("quran")
 local ns_cur = vim.api.nvim_create_namespace("quran_cursor")
 
@@ -807,18 +812,20 @@ local function show_chapter(n, v, after)
 end
 
 -- ── Audio ────────────────────────────────────────────────────────────────────
--- Al-Husary, verse by verse (see RECITER above). They're cached, and the next
--- verses are fetched while one plays so there's no wait between them.
+-- Al-Husary (see RECITER above). Each surah plays from its one recording, a verse at a time
+-- (a verse is a time range of it), so the reader can follow along. Every surah's recording is
+-- downloaded in the background when the reader opens (M.download_all). Until a surah's is
+-- there, its verses play from the per-verse recordings, fetched a few ahead.
 local function audio_file(c, v) return ("%s/%03d%03d.mp3"):format(AUDIO_DIR, c, v) end
+local function surah_file(c) return ("%s/%03d.mp3"):format(SURAH_DIR, c) end
 
 local fetching = {}
-local function fetch(c, v, cb)
-  local path = audio_file(c, v)
+local function download(url, path, cb)
   if vim.uv.fs_stat(path) then return cb(path) end
   if fetching[path] then table.insert(fetching[path], cb); return end
   fetching[path] = { cb }
-  vim.fn.mkdir(AUDIO_DIR, "p")
-  vim.system({ "curl", "-sfL", "--retry", "2", "-o", path .. ".part", AUDIO_URL:format(c, v) }, {}, function(r)
+  vim.fn.mkdir(vim.fs.dirname(path), "p")
+  vim.system({ "curl", "-sfL", "--retry", "2", "-o", path .. ".part", url }, {}, function(r)
     if r.code == 0 then vim.uv.fs_rename(path .. ".part", path) else os.remove(path .. ".part") end
     vim.schedule(function()
       local cbs = fetching[path]
@@ -828,14 +835,54 @@ local function fetch(c, v, cb)
   end)
 end
 
+local function fetch(c, v, cb) download(AUDIO_URL:format(c, v), audio_file(c, v), cb) end
+
+local timings -- [chapter] = { verse start times (ms), end of the recording (ms) }
+local function verse_range(c, v)
+  if not timings then
+    local f = io.open(TIMINGS, "r")
+    timings = f and vim.json.decode(f:read("*a")).chapters or {}
+    if f then f:close() end
+  end
+  local t = timings[c]
+  if not (t and t[1][v]) then return nil end
+  return t[1][v], t[1][v + 1] or -1 -- the last verse plays to the end of the recording
+end
+
+-- Download every surah's recording, one after another, skipping those already here.
+local downloading
+function M.download_all()
+  if downloading or vim.fn.executable("curl") == 0 then return end
+  downloading = true
+  local c, got, missed = 0, 0, 0
+  local function step()
+    c = c + 1
+    while c <= 114 and vim.uv.fs_stat(surah_file(c)) do c = c + 1 end
+    if c > 114 then
+      downloading = false
+      if missed > 0 then
+        vim.notify(("Quran: %d surah recordings didn't download; they'll be retried next time"):format(missed), vim.log.levels.WARN)
+      elseif got > 0 then
+        vim.notify("Quran: every surah's recitation is downloaded")
+      end
+      return
+    end
+    download(SURAH_URL:format(c), surah_file(c), function(path)
+      if path then got = got + 1 else missed = missed + 1 end
+      step()
+    end)
+  end
+  step()
+end
+
 -- move the cursor to verse v (0 = the header) and keep as much of it on screen as fits
 local function show_verse(v)
   center_verse(vim.fn.bufwinid(state.buf or -1), v)
 end
 
 -- The verses play back to back in one native/quran_audio.swift process, so a surah sounds like
--- one recording. A separate `afplay` per verse paused and clicked between verses; it's only the
--- fallback when the player can't be built.
+-- the one recording it is. A separate `afplay` per verse paused and clicked between verses; it's
+-- only the fallback when the player can't be built (and plays the per-verse recordings).
 local AUDIO_SRC = vim.fn.stdpath("config") .. "/native/quran_audio.swift"
 local AUDIO_BIN = vim.fn.stdpath("cache") .. "/quran/quran_audio"
 local AHEAD = 3 -- verses handed to the player before they start, so the next is always ready
@@ -854,6 +901,22 @@ end
 local function recording(item)
   if item.basmala then return 1, 1 end
   return item.chapter, item.verse
+end
+
+-- cb(path, fromMs, toMs) for an item: a range of its surah's recording once that's downloaded,
+-- else the verse's own recording; cb(nil) if that couldn't be downloaded.
+local function source(item, cb)
+  local c, v = recording(item)
+  if vim.uv.fs_stat(surah_file(c)) then
+    local from, to = verse_range(c, v)
+    if from then return cb(surah_file(c), from, to) end
+  end
+  fetch(c, v, function(path) cb(path, 0, -1) end)
+end
+
+local function prefetch(item)
+  local c, v = recording(item)
+  if not vim.uv.fs_stat(surah_file(c)) then fetch(c, v, function() end) end
 end
 
 function M.stop(restarting)
@@ -884,7 +947,7 @@ local function began(session, item, upcoming)
   for i = 1, 2 do -- fetch ahead, and typeset the next verses' glow
     local n = upcoming[i]
     if n and not n.basmala then
-      fetch(n.chapter, n.verse, function() end)
+      prefetch(n)
       if session.hooks then session.hooks.ahead(n)
       elseif n.chapter == state.chapter then prepare_glow(n.chapter, n.verse) end
     end
@@ -903,14 +966,14 @@ local function feed(session)
   local item = table.remove(player.queue, 1)
   local ac, av = recording(item)
   session.feeding = true
-  fetch(ac, av, function(path)
+  source(item, function(path, from, to)
     session.feeding = false
     if player.session ~= session then return end
     if not path then return failed(ac, av) end
     session.n = session.n + 1
     session.sent[session.n] = item
     session.unstarted = session.unstarted + 1
-    player.proc:write(("add %d %s\n"):format(session.n, path))
+    player.proc:write(("add %d %d %d %s\n"):format(session.n, from, to, path))
     feed(session)
   end)
 end
@@ -1002,6 +1065,7 @@ function M.play(from, to)
   for v = from, math.min(to or count, count) do
     player.queue[#player.queue + 1] = { chapter = c, verse = v }
   end
+  download(SURAH_URL:format(c), surah_file(c), function() end) -- this surah first, if it isn't here yet
   start(session)
 end
 
@@ -1419,6 +1483,7 @@ end
 function M.open(arg)
   set_hl()
   load()
+  M.download_all()
   local c, v = 1, nil
   arg = vim.trim(arg or "")
   local word, page = arg:lower():match("^(%a+)%s*(%d*)$")
