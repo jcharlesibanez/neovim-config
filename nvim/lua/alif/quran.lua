@@ -828,17 +828,12 @@ local function fetch(c, v, cb)
   end)
 end
 
-local function status(msg)
-  vim.api.nvim_echo({ { msg, "QuranMeta" } }, false, {})
-end
-
 -- move the cursor to verse v (0 = the header) and keep as much of it on screen as fits
 local function show_verse(v)
   center_verse(vim.fn.bufwinid(state.buf or -1), v)
 end
 
 function M.stop(restarting)
-  local was = player.playing
   local session = player.session
   player.session = nil
   player.queue = {}
@@ -852,7 +847,6 @@ function M.stop(restarting)
   if session and session.hooks then session.hooks.stop() end -- another view's recitation (the mushaf)
   if restarting == true then return end -- M.play starts the next verse at once; no flash of the plain marks
   refresh_marks()
-  if was then status("") end
 end
 
 local function play_next(session)
@@ -875,8 +869,6 @@ local function play_next(session)
       show_verse(item.basmala and 0 or item.verse)
     end
     if not session.hooks then refresh_marks() end
-    status(item.basmala and ("▶ %s · basmala"):format(load().chapters[item.chapter].name)
-      or ("▶ %d:%d   " .. RECITER .. "   ␣ pause · s stop"):format(item.chapter, item.verse))
     for i = 1, 2 do -- fetch ahead, and typeset the next verses' glow
       local n = player.queue[i]
       if n and not n.basmala then
@@ -926,11 +918,6 @@ function M.toggle_pause()
   if not player.proc then return end
   player.paused = not player.paused
   pcall(function() player.proc:kill(player.paused and "sigstop" or "sigcont") end)
-  local it = player.playing
-  if it then
-    status(player.paused and ("⏸ %d:%d   paused   ␣ resume · s stop"):format(it.chapter, it.verse)
-      or ("▶ %d:%d   " .. RECITER .. "   ␣ pause · s stop"):format(it.chapter, it.verse))
-  end
 end
 
 -- ── Pickers ──────────────────────────────────────────────────────────────────
@@ -1305,13 +1292,15 @@ local function setup_buffer(buf)
   local saved
   local function hide()
     if saved then return end
-    saved = { cursor = vim.o.guicursor, status = vim.o.laststatus }
+    saved = { cursor = vim.o.guicursor, status = vim.o.laststatus, ruler = vim.o.ruler, showcmd = vim.o.showcmd }
     vim.o.guicursor = "n-v-o-sm:block-QuranHiddenCursor,c-ci-cr-i-ve:ver25,r:hor20"
     vim.o.laststatus = 0 -- no statusline under the page either
+    vim.o.ruler, vim.o.showcmd = false, false -- nor the cursor position and typed keys under it
   end
   local function restore()
     if not saved then return end
     vim.o.guicursor, vim.o.laststatus = saved.cursor, saved.status
+    vim.o.ruler, vim.o.showcmd = saved.ruler, saved.showcmd
     saved = nil
   end
   vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, { group = g, buffer = buf, callback = hide })
