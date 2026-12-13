@@ -424,13 +424,15 @@ local function setup_buffer(buf)
   local saved
   local function hide()
     if saved then return end
-    saved = { cursor = vim.o.guicursor, status = vim.o.laststatus }
+    saved = { cursor = vim.o.guicursor, status = vim.o.laststatus, ruler = vim.o.ruler, showcmd = vim.o.showcmd }
     vim.o.guicursor = "n-v-o-sm:block-QuranHiddenCursor,c-ci-cr-i-ve:ver25,r:hor20"
     vim.o.laststatus = 0 -- no statusline under the page either
+    vim.o.ruler, vim.o.showcmd = false, false -- nor the cursor position and typed keys under it
   end
   local function restore()
     if not saved then return end
     vim.o.guicursor, vim.o.laststatus = saved.cursor, saved.status
+    vim.o.ruler, vim.o.showcmd = saved.ruler, saved.showcmd
     saved = nil
   end
   vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, { group = g, buffer = buf, callback = hide })
