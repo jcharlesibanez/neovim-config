@@ -1410,7 +1410,7 @@ local function setup_buffer(buf)
   both("n", "H", M.home, "Quran home")
   map("n", "]]", function() show_chapter(state.chapter + 1) end, "Next surah")
   map("n", "[[", function() show_chapter(state.chapter - 1) end, "Previous surah")
-  both("n", "q", function() M.stop(); vim.cmd("tabclose") end, "Close Quran")
+  both("n", "q", function() M.stop(); require('alif.windows').close() end, "Close Quran")
   map("n", "b", M.toggle_bookmark, "Bookmark this verse")
   both("n", "B", M.pick_bookmark, "Quran: bookmarks")
   map("n", "y", M.yank, "Copy this verse")
@@ -1500,7 +1500,14 @@ function M.open(arg)
   end
   if not (state.buf and vim.api.nvim_buf_is_valid(state.buf)) then
     state.buf = vim.api.nvim_create_buf(false, true)
-    require('alif.windows').open_buffer(state.buf, true)
+    local startup = vim.g.quran_startup_buf
+    if startup and startup == vim.api.nvim_get_current_buf() then
+      -- `nvim quran`: take over the window instead of splitting, and drop its empty "quran" buffer
+      vim.api.nvim_win_set_buf(0, state.buf)
+      pcall(vim.api.nvim_buf_delete, startup, { force = true })
+    else
+      require('alif.windows').open_buffer(state.buf, true)
+    end
     local bo = vim.bo[state.buf]
     bo.buftype, bo.bufhidden, bo.swapfile, bo.filetype = "nofile", "wipe", false, "quran"
     setup_buffer(state.buf)
