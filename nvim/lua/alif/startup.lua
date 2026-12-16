@@ -17,17 +17,21 @@ local function set_highlights()
   api.nvim_set_hl(0, 'AlifHomeSelection', { fg = '#ffd3d7', bg = '#28151d', bold = true })
 end
 
+local function show_art(win)
+  ascii.show(win, require('alif.loji'), {
+    AlifLojiShadow = '.,:;_-',
+    AlifLojiMid = '=+*~^/\\|',
+    AlifLojiLight = 'oxO#LJI',
+    AlifLojiBright = '@%&',
+  })
+end
+
 local function open_directory(win, path, back)
   local opts = {
     cwd = path,
     on_show = function(picker)
       require('alif.clearpicker').apply(picker)
-      ascii.show(win, require('alif.loji'), {
-        AlifLojiShadow = '.,:;_-',
-        AlifLojiMid = '=+*~^/\\|',
-        AlifLojiLight = 'oxO#LJI',
-        AlifLojiBright = '@%&',
-      })
+      show_art(win)
     end,
   }
   if back then
@@ -103,7 +107,8 @@ function M.setup()
         local win = api.nvim_get_current_win()
         if stdin or #api.nvim_tabpage_list_wins(0) ~= 1 or not ascii.is_empty(api.nvim_win_get_buf(win)) then return end
         if directory then
-          open_directory(win, vim.fn.getcwd())
+          -- The explorer stays closed until F2 / <leader>e: .ai-sessions/2026-12-15-explorer-closed-at-startup.md, section 1.
+          show_art(win)
         elseif #api.nvim_list_uis() > 0 then
           open_home(win, vim.uv.os_homedir())
         end
