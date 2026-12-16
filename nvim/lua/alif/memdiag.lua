@@ -79,7 +79,9 @@ local function panel_width()
   return math.max(MIN_W, math.min(w, vim.o.columns - 20))
 end
 
-local function valid_win() return S.win and api.nvim_win_is_valid(S.win) end
+local function valid_win()
+  return S.win and api.nvim_win_is_valid(S.win) and api.nvim_win_get_buf(S.win) == S.buf
+end
 
 local function flush(lines, marks)
   local buf = S.buf
@@ -126,7 +128,7 @@ local function render()
   if view then pcall(api.nvim_win_call, S.win, function() vim.fn.winrestview(view) end) end
 end
 
-local function open_panel()
+local function open_panel(target)
   if valid_win() then return end
   if not (S.buf and api.nvim_buf_is_valid(S.buf)) then
     S.buf = api.nvim_create_buf(false, true)
@@ -161,12 +163,19 @@ local function open_panel()
     tk({ '<Esc>' }, function() M.timeline_exit() end, 'Back to live')
   end
   local cur = api.nvim_get_current_win()
-  S.win = api.nvim_open_win(S.buf, false, { split = 'right', win = -1, width = panel_width() })
-  local wo = vim.wo[S.win]
+  if target then
+    S.previous = api.nvim_win_get_buf(target)
+    api.nvim_win_set_buf(target, S.buf)
+    S.win = target
+  else
+    S.previous = nil
+    S.win = require('alif.windows').open_buffer(S.buf, false, cur)
+  end
+  local wo = vim.wo[S.win][0]
   wo.number, wo.relativenumber, wo.signcolumn = false, false, 'no'
   wo.wrap, wo.cursorline, wo.list, wo.spell = false, false, false, false
   -- The red line down the left edge is the handle: drag it (or the gap beside it) to resize.
-  wo.foldcolumn, wo.winfixwidth = '0', true
+  wo.foldcolumn, wo.winfixwidth = '0', false
   wo.number, wo.numberwidth, wo.statuscolumn = true, 1, '%#MemEdge#▏'
   wo.sidescrolloff = 0
   if api.nvim_win_is_valid(cur) then api.nvim_set_current_win(cur) end
@@ -175,8 +184,16 @@ end
 
 function M.close_panel()
   if S.tl then M.timeline_exit() end
-  if valid_win() then pcall(api.nvim_win_close, S.win, true) end
-  S.win = nil
+  local win, previous = valid_win() and S.win, S.previous
+  S.win, S.previous = nil, nil
+  if not win then return end
+  if previous then
+    if not api.nvim_buf_is_valid(previous) then previous = api.nvim_create_buf(true, false) end
+    api.nvim_win_set_buf(win, previous)
+    require('alif.startup').show(win)
+  else
+    pcall(api.nvim_win_close, win, true)
+  end
 end
 
 -- ------------------------------------------------------------------------- building & running
@@ -695,8 +712,9 @@ local function source_lang(buf)
   return (ft == 'cpp' or ft == 'arche') and ft or nil
 end
 
-local function on_enter(buf)
+local function on_enter(buf, target)
   if not S.enabled or buf == S.buf then return end
+  if S.previous and valid_win() and not target then return end -- selected source stays pinned
   if vim.bo[buf].buftype ~= '' then return end -- terminals, pickers, the explorer: leave it alone
   local lang = source_lang(buf)
   if lang then
@@ -707,7 +725,7 @@ local function on_enter(buf)
       S.busy = false
     end
     S.lang = lang
-    open_panel()
+    open_panel(target)
     render()
     schedule(10)
   elseif vim.bo[buf].filetype ~= '' then
@@ -715,7 +733,7 @@ local function on_enter(buf)
   end
 end
 
-function M.enable()
+function M.enable(source, target)
   if S.enabled then return end
   if toolchain().name == 'missing' and not require('alif.arche').bin() then
     S.tc = nil -- check again next time (maybe it's being installed)
@@ -746,12 +764,12 @@ function M.enable()
     vim.schedule(render)
   end })
   api.nvim_create_autocmd('WinClosed', { group = g, callback = function(ev)
-    if tonumber(ev.match) == S.win then S.win = nil end
+    if tonumber(ev.match) == S.win then S.win, S.previous = nil, nil end
   end })
   api.nvim_create_autocmd('BufDelete', { group = g, callback = function(ev)
     if ev.buf == S.src then S.src = nil; M.close_panel() end
   end })
-  on_enter(api.nvim_get_current_buf())
+  on_enter(source or api.nvim_get_current_buf(), target)
   if not valid_win() then
     -- Not in a C++ or Arche file right now: say so once; the panel opens when you go to one.
     require('alif.toast').show('The diagram opens in C++ and Arche files', { id = 'memdiag', color = '#8b949e', timeout = 2500 })
@@ -780,6 +798,55 @@ end
 function M.toggle()
   if S.enabled and valid_win() then M.disable() return end
   if S.enabled then on_enter(api.nvim_get_current_buf()) else M.enable() end
+end
+
+local function choose_source()
+  local sources = vim.tbl_filter(function(info)
+    return (info.listed == 1 or #info.windows > 0) and source_lang(info.bufnr) ~= nil
+  end, vim.fn.getbufinfo({ bufloaded = 1 }))
+  if #sources == 0 then
+    vim.notify('Open a C++ or Arche file to use as the diagram source.')
+    return
+  end
+  if #sources == 1 then return sources[1].bufnr end
+
+  local first = 1
+  while true do
+    local message, choices = { 'Diagram source' }, {}
+    for i = first, math.min(first + 8, #sources) do
+      local info = sources[i]
+      local path = info.name ~= '' and vim.fn.fnamemodify(info.name, ':~:.') or '[Untitled]'
+      local key = tostring(i - first + 1)
+      message[#message + 1] = key .. '  ' .. vim.fn.strtrans(path)
+      choices[#choices + 1] = '&' .. key
+    end
+    local offsets = {}
+    if first > 1 then
+      choices[#choices + 1] = '&Previous'
+      offsets[#choices] = -9
+    end
+    if first + 8 < #sources then
+      choices[#choices + 1] = '&Next'
+      offsets[#choices] = 9
+    end
+    choices[#choices + 1] = '&Cancel'
+    local selected = vim.fn.confirm(table.concat(message, '\n'), table.concat(choices, '\n'), #choices)
+    if selected == 0 or selected == #choices then return end
+    if not offsets[selected] then return sources[first + selected - 1].bufnr end
+    first = first + offsets[selected]
+  end
+end
+
+local function show_in_empty_tile()
+  local target = api.nvim_get_current_win()
+  local source = choose_source()
+  if not source then return end
+  if S.enabled then
+    M.close_panel()
+    on_enter(source, target)
+  else
+    M.enable(source, target)
+  end
 end
 
 -- Grabbing the red edge inside the panel resizes it too (the real border next to it is
@@ -819,6 +886,10 @@ function M.setup()
       if S.enabled and valid_win() and S.lang == 'arche' then return M.refresh() end
       if S.enabled then return on_enter(api.nvim_get_current_buf()) end
       return M.enable()
+    end
+    local buf = api.nvim_get_current_buf()
+    if #a == 0 and not source_lang(buf) and require('alif.ascii').is_empty(buf) then
+      return show_in_empty_tile()
     end
     M.toggle()
   end, { nargs = '*', desc = 'Toggle the diagram (C++ memory, Arche reasoning); :diag export [gif] saves it as an image',

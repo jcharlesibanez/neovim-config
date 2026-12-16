@@ -1499,20 +1499,14 @@ function M.open(arg)
     c = nil -- no place given: the home screen
   end
   if not (state.buf and vim.api.nvim_buf_is_valid(state.buf)) then
-    -- reuse an empty startup window instead of leaving a [No Name] tab behind
-    local cur = vim.api.nvim_get_current_buf()
-    local startup = vim.g.quran_startup_buf == cur -- `nvim quran`: its "quran" buffer
-    local empty = (vim.api.nvim_buf_get_name(cur) == "" or startup) and not vim.bo[cur].modified
-      and vim.api.nvim_buf_line_count(cur) == 1 and vim.api.nvim_buf_get_lines(cur, 0, 1, false)[1] == ""
-    if empty and vim.bo[cur].buftype == "" then vim.cmd("enew") else vim.cmd("tabnew") end
-    state.buf = vim.api.nvim_get_current_buf()
-    if startup and cur ~= state.buf then pcall(vim.api.nvim_buf_delete, cur, { force = true }) end
+    state.buf = vim.api.nvim_create_buf(false, true)
+    require('alif.windows').open_buffer(state.buf, true)
     local bo = vim.bo[state.buf]
     bo.buftype, bo.bufhidden, bo.swapfile, bo.filetype = "nofile", "wipe", false, "quran"
     setup_buffer(state.buf)
   else
     local win = vim.fn.bufwinid(state.buf)
-    if win ~= -1 then vim.api.nvim_set_current_win(win) else vim.cmd("tab sbuffer " .. state.buf) end
+    if win ~= -1 then vim.api.nvim_set_current_win(win) else require("alif.windows").open_buffer(state.buf, true) end
   end
   local wo = vim.wo[0][0]
   wo.number, wo.relativenumber, wo.signcolumn, wo.foldcolumn = false, false, "no", "0"

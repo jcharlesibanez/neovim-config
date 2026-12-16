@@ -450,13 +450,10 @@ function M.open(page)
   sweep()
   if V.buf and vim.api.nvim_buf_is_valid(V.buf) then
     local win = vim.fn.bufwinid(V.buf)
-    if win ~= -1 then vim.api.nvim_set_current_win(win) else vim.cmd("tab sbuffer " .. V.buf) end
+    if win ~= -1 then vim.api.nvim_set_current_win(win) else require("alif.windows").open_buffer(V.buf, true) end
   else
-    local cur = vim.api.nvim_get_current_buf()
-    local empty = vim.api.nvim_buf_get_name(cur) == "" and not vim.bo[cur].modified and vim.bo[cur].buftype == ""
-      and vim.api.nvim_buf_line_count(cur) == 1 and vim.api.nvim_buf_get_lines(cur, 0, 1, false)[1] == ""
-    vim.cmd(empty and "enew" or "tabnew")
-    V.buf = vim.api.nvim_get_current_buf()
+    V.buf = vim.api.nvim_create_buf(false, true)
+    require('alif.windows').open_buffer(V.buf, true)
     local bo = vim.bo[V.buf]
     bo.buftype, bo.bufhidden, bo.swapfile, bo.filetype = "nofile", "wipe", false, "quran"
     vim.api.nvim_buf_set_name(V.buf, "quran://mushaf")
