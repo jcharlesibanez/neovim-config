@@ -1,5 +1,4 @@
--- :commands — every command this config adds to Neovim, on a translucent black layer over
--- the screen, in yellow. Any key closes it. (The tutor's own /tutor commands are listed by
+-- :commands — every command this config adds to Neovim, in a tiled window. (The tutor's own /tutor commands are listed by
 -- /tutor help inside the tutor.) Add new commands to LIST below.
 local M = {}
 local api = vim.api
@@ -57,7 +56,11 @@ end
 
 function M.show()
   set_hl()
-  local W, H = vim.o.columns, vim.o.lines - vim.o.cmdheight
+  local buf = api.nvim_create_buf(false, true)
+  vim.b[buf].alif_window_label = 'Commands'
+  vim.bo[buf].bufhidden = 'wipe'
+  local win = require('alif.windows').open_buffer(buf, true)
+  local W, H = api.nvim_win_get_width(win), api.nvim_win_get_height(win)
   local namew = 0
   for _, g in ipairs(LIST) do
     for _, c in ipairs(g[2]) do namew = math.max(namew, vim.fn.strdisplaywidth(c[1])) end
@@ -66,7 +69,7 @@ function M.show()
   for _, g in ipairs(LIST) do
     for _, c in ipairs(g[2]) do descw = math.max(descw, vim.fn.strdisplaywidth(c[2])) end
   end
-  local blockw = math.min(W - 4, namew + 3 + descw)
+  local blockw = math.max(namew + 4, math.min(W - 4, namew + 3 + descw))
 
   -- the text, centered
   local rows = { { { 'Alif commands', 'CmdsTitle' } }, {} }
@@ -82,7 +85,7 @@ function M.show()
     if gi < #LIST then rows[#rows + 1] = {} end
   end
   rows[#rows + 1] = {}
-  rows[#rows + 1] = { { 'any key closes this', 'CmdsHint' } }
+  rows[#rows + 1] = { { 'q closes · scroll to see more', 'CmdsHint' } }
 
   -- In a see-through window, blank cells show the text underneath. The block the list sits in
   -- uses no-break spaces instead, so it's solid there and see-through everywhere else.
@@ -107,27 +110,16 @@ function M.show()
     end
   end
 
-  local buf = api.nvim_create_buf(false, true)
-  vim.bo[buf].bufhidden = 'wipe'
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   local ns = api.nvim_create_namespace('dream_commands')
   for _, m in ipairs(marks) do api.nvim_buf_set_extmark(buf, ns, m[1], m[2], { end_col = m[3], hl_group = m[4] }) end
   vim.bo[buf].modifiable = false
-  local win = api.nvim_open_win(buf, true, {
-    relative = 'editor', row = 0, col = 0, width = W, height = H,
-    style = 'minimal', border = 'none', zindex = 250, focusable = true,
-  })
   vim.wo[win].winhighlight = 'Normal:CmdsBg,NormalFloat:CmdsBg,EndOfBuffer:CmdsBg'
   vim.wo[win].winblend = 30 -- the screen shows through, darkened
   vim.wo[win].cursorline = false
-  -- hide the cursor while it's up
-  local gc = vim.o.guicursor
-  api.nvim_set_hl(0, 'CmdsHiddenCursor', { blend = 100, nocombine = true })
-  vim.o.guicursor = 'a:CmdsHiddenCursor'
-  vim.cmd.redraw()
-  pcall(vim.fn.getcharstr)
-  vim.o.guicursor = gc
-  if api.nvim_win_is_valid(win) then api.nvim_win_close(win, true) end
+  vim.keymap.set('n', 'q', function()
+    if api.nvim_win_is_valid(win) then api.nvim_win_close(win, true) end
+  end, { buffer = buf, desc = 'Close commands' })
 end
 
 function M.setup()

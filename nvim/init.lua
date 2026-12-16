@@ -16,9 +16,14 @@ vim.opt.scrolloff = 8
 vim.opt.sidescrolloff = 8
 vim.opt.splitright = true
 vim.opt.splitbelow = true
+vim.opt.equalalways = false
+vim.opt.shortmess:append("I")
 vim.opt.showmode = true
 vim.opt.cmdheight = 1
-vim.opt.laststatus = 3
+vim.opt.laststatus = 0
+vim.opt.showtabline = 0
+vim.opt.ruler = false
+vim.opt.showcmd = false
 vim.opt.pumheight = 12
 vim.opt.pumblend = 0
 vim.opt.winblend = 0
@@ -26,7 +31,9 @@ vim.opt.completeopt = { "menu", "menuone", "noselect" }
 vim.opt.updatetime = 250
 vim.opt.timeoutlen = 400
 vim.opt.clipboard = "unnamedplus"
-vim.opt.fillchars = { eob = " ", vert = " ", horiz = " ", fold = "·", foldopen = "", foldclose = "" }
+-- With no bottom statusline, Neovim draws horizontal dividers using stl/stlnc.
+vim.opt.statusline = "%="
+vim.opt.fillchars = { eob = " ", stl = "─", stlnc = "─", vert = "│", horiz = "─", fold = "·", foldopen = "", foldclose = "" }
 vim.opt.guicursor = "n-v-c:block-Cursor/lCursor,i-ci-ve:ver25-CursorInsert,r-cr:hor20,o:hor50"
 
 -- Leftover swap files: skip the "E325: ATTENTION" screen when the swap file holds nothing
@@ -162,9 +169,7 @@ vim.api.nvim_create_user_command('TermRestart', function()
 end, { desc = 'Restart the <leader>t terminal' })
 vim.cmd([[cnoreabbrev <expr> termrestart getcmdtype() == ':' && getcmdline() ==# 'termrestart' ? 'TermRestart' : 'termrestart']])
 
--- AI agent panels: Claude Code (<leader>cc) and Codex (<leader>co). Opening one minimizes the
--- other to a badge in the top right. See alif/agents.lua.
-require('alif.agents').setup()
+require('alif.windows').setup()
 
 -- :Quran — reader with Saheeh International + Arabic, recitation on <CR>. See alif/quran.lua.
 require('alif.quran').setup()

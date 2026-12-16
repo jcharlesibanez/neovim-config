@@ -45,6 +45,8 @@ return {
         -- Universal border colour — applies to every float and split
         vim.api.nvim_set_hl(0, 'FloatBorder',  { fg = RED })
         vim.api.nvim_set_hl(0, 'WinSeparator', { fg = RED })
+        vim.api.nvim_set_hl(0, 'StatusLine', { link = 'WinSeparator' })
+        vim.api.nvim_set_hl(0, 'StatusLineNC', { link = 'WinSeparator' })
         vim.api.nvim_set_hl(0, 'NormalFloat',  { bg = BG  })
         -- Snacks
         vim.api.nvim_set_hl(0, 'SnacksPickerBorder',       { fg = RED })

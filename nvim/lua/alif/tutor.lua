@@ -119,7 +119,8 @@ local function winbar()
   local files = #names > 0 and ('%#TutorFile#' .. table.concat(names, '%#TutorBorder# · %#TutorFile#'))
     or '%#TutorInfo#no files · /tutor addfile <file> · /tutor follow'
   local m = esc(model():gsub(':.*$', ''))
-  return '%#TutorBorder#╭─ %#TutorTitle#tutor %#TutorBorder#─ ' .. files .. ' %#TutorBorder#%<%= %#TutorInfo#' .. m .. ' %#TutorBorder#─'
+  return "%{v:lua.require'alif.windows'.label(1)}"
+    .. '%#TutorBorder#╭─ %#TutorTitle#tutor %#TutorBorder#─ ' .. files .. ' %#TutorBorder#%<%= %#TutorInfo#' .. m .. ' %#TutorBorder#─'
 end
 local function refresh_bar() if vw(S.twin) then vim.wo[S.twin].winbar = winbar() end end
 
@@ -265,8 +266,7 @@ local function make_bufs()
   end
 end
 
--- Two windows stacked in the bottom right: transcript over composer. Under the memory diagram
--- when it's open (real splits), otherwise floating. Borders: top and left, in the theme's red.
+-- The tutor occupies a tile with its transcript above the composer.
 local function floating() return vw(S.twin) and vim.fn.win_gettype(S.twin) == 'popup' end
 
 local function style(win, top)
@@ -309,17 +309,9 @@ local function open_win(focus)
   make_bufs()
   if not valid_win() then
     M.hide()
-    local diag = require('alif.memdiag').state().win
-    if diag then
-      S.twin = api.nvim_open_win(S.tbuf, false, { split = 'below', win = diag, height = H - 2 })
-      S.cwin = api.nvim_open_win(S.cbuf, false, { split = 'below', win = S.twin, height = 1 })
-      S.diag_win = diag
-    else
-      local bottom = vim.o.lines - vim.o.cmdheight - 1
-      local common = { relative = 'editor', anchor = 'SE', col = vim.o.columns, width = W, style = 'minimal', zindex = 40 }
-      S.cwin = api.nvim_open_win(S.cbuf, false, vim.tbl_extend('force', common, { row = bottom, height = 2 }))
-      S.twin = api.nvim_open_win(S.tbuf, false, vim.tbl_extend('force', common, { row = bottom - 2, height = H - 2 }))
-    end
+    local anchor = api.nvim_get_current_win()
+    S.twin = require('alif.windows').open_buffer(S.tbuf, false, anchor)
+    S.cwin = api.nvim_open_win(S.cbuf, false, { split = 'below', win = S.twin, height = 1 })
     style(S.twin, true)
     style(S.cwin, false)
     layout()
@@ -902,13 +894,7 @@ function M.setup()
     if (id == S.twin or id == S.cwin) and not S.closing then
       vim.schedule(function() M.hide() end)
     end
-    -- The diagram above it closed: don't leave the tutor filling that column, float it instead.
-    if id == S.diag_win then
-      S.diag_win = nil
-      if valid_win() and vim.fn.win_gettype(S.twin) == '' then
-        vim.schedule(function() if valid_win() then M.hide(); open_win(false) end end)
-      end
-    end
+
   end })
   -- Quitting saves the conversation into /tutor history (so /tutor pull -l always has it).
   api.nvim_create_autocmd('VimLeavePre', { callback = function() M.stop(); M.autosave() end })
