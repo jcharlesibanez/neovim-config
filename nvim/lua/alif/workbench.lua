@@ -224,13 +224,11 @@ function M.run()
   open_terminal(cmd, vim.fs.dirname(file), 'Run · ' .. vim.fs.basename(file))
 end
 
+-- The explorer is a float in the middle of the screen (alif/explorer.lua). A snacks explorer
+-- sidebar left open (e.g. from `nvim some/folder`) is closed too.
 function M.toggle_files()
-  local explorers = Snacks.picker.get({ source = 'explorer' })
-  if #explorers > 0 then
-    for _, picker in ipairs(explorers) do picker:close() end
-  else
-    Snacks.explorer({ cwd = vim.fn.getcwd() })
-  end
+  for _, picker in ipairs(Snacks.picker.get({ source = 'explorer' })) do picker:close() end
+  require('alif.explorer').toggle()
 end
 
 -- Ctrl-l: hop between the explorer and the file you're editing, keeping both open.
