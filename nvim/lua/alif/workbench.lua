@@ -134,7 +134,84 @@ local function cmake(run)
   return true
 end
 
-function M.build() cmake(false) end
+-- ── Xcode ──────────────────────────────────────────────────────────────────
+
+-- Nearest Xcode project at or above the working directory. A workspace wins over a
+-- project (CocoaPods/SPM setups only build from the workspace); the project.xcworkspace
+-- hidden inside every .xcodeproj is not matched because the glob is one level deep.
+local function xcode_project()
+  local cwd = vim.fn.getcwd()
+  for dir in vim.fs.parents(cwd .. '/x') do -- cwd itself, then each parent
+    if dir == vim.env.HOME or dir == '/' then break end
+    for _, pattern in ipairs({ '/*.xcworkspace', '/*.xcodeproj' }) do
+      local hit = vim.fn.glob(dir .. pattern, false, true)[1]
+      if hit then return hit end
+    end
+    if vim.uv.fs_stat(dir .. '/.git') then break end
+  end
+end
+
+-- Same as pressing Cmd+R in Xcode: open the project and start its "run" scheme action with
+-- the scheme and simulator already picked there. Afterwards it waits for the result so a
+-- failed build can be reported here (and Xcode brought forward to show the errors).
+local xcode_script = [[
+on run argv
+  set p to item 1 of argv
+  tell application "Xcode"
+    set ws to open p
+    if ws is missing value then set ws to active workspace document
+    repeat 120 times
+      if loaded of ws then exit repeat
+      delay 0.5
+    end repeat
+    set r to run ws
+    repeat 1800 times
+      if completed of r then exit repeat
+      delay 1
+    end repeat
+    set s to status of r as text
+    if s is "failed" or s is "error occurred" then
+      activate
+      set msg to error message of r
+      if msg is missing value then set msg to "see Xcode for the errors"
+      return "FAIL " & msg
+    end if
+    return "OK " & s
+  end tell
+end run
+]]
+
+local function xcode_run(project)
+  if vim.fn.has('mac') == 0 or vim.fn.isdirectory('/Applications/Xcode.app') == 0 then
+    vim.notify('Found ' .. vim.fs.basename(project) .. ', but Xcode is only on macOS (install it from the App Store).', vim.log.levels.ERROR)
+    return
+  end
+  vim.cmd('silent! wall')
+  local name = vim.fs.basename(project)
+  vim.notify('Xcode: building ' .. name .. ' (Cmd+R)…')
+  vim.system({ 'osascript', '-e', xcode_script, project }, { text = true }, function(res)
+    vim.schedule(function()
+      local out = vim.trim(res.stdout or '')
+      if res.code ~= 0 then
+        vim.notify('Xcode could not run ' .. name .. ': ' .. vim.trim(res.stderr or ''), vim.log.levels.ERROR)
+      elseif out:match('^FAIL') then
+        vim.notify('Xcode: ' .. name .. ' failed: ' .. out:sub(6), vim.log.levels.ERROR)
+      end
+    end)
+  end)
+end
+
+-- :Build runs the Xcode project here (like Cmd+R) if there is one, else builds CMake.
+function M.build()
+  local project = xcode_project()
+  if project then return xcode_run(project) end
+  local file = vim.api.nvim_buf_get_name(0)
+  if not cmake_root(file ~= '' and file or vim.fn.getcwd() .. '/x') then
+    vim.notify('Nothing to build here: no Xcode project or CMakeLists.txt in ' .. vim.fn.fnamemodify(vim.fn.getcwd(), ':~'), vim.log.levels.ERROR)
+    return
+  end
+  cmake(false)
+end
 
 function M.run()
   local file, ft = vim.api.nvim_buf_get_name(0), vim.bo.filetype
@@ -238,7 +315,7 @@ end
 
 function M.setup()
   vim.api.nvim_create_user_command('Run', M.run, {})
-  vim.api.nvim_create_user_command('Build', M.build, { desc = 'Build the CMake project (errors → quickfix)' })
+  vim.api.nvim_create_user_command('Build', M.build, { desc = 'Run the Xcode project here (Cmd+R), else build CMake' })
   -- :Update / :update / :Upgrade / :upgrade all pull the latest config. Typing `:update`
   -- normally runs Vim's own "save if changed"; typed alone it now means :Update instead
   -- (scripts and autosave calling `update` still save; `:up` still saves too).
@@ -251,7 +328,7 @@ function M.setup()
   vim.keymap.set('n', '<leader>e', M.toggle_files, { desc = 'Toggle files' })
   vim.keymap.set({ 'n', 'i' }, '<F5>', M.run, { desc = 'Run current file / CMake project' })
   vim.keymap.set('n', '<leader>r', M.run, { desc = 'Run current file / CMake project' })
-  vim.keymap.set('n', '<leader>b', M.build, { desc = 'Build CMake project' })
+  vim.keymap.set('n', '<leader>b', M.build, { desc = 'Build (Xcode Cmd+R, else CMake)' })
   vim.keymap.set('n', '<leader>x', function()
     vim.cmd(vim.fn.getqflist({ winid = 0 }).winid ~= 0 and 'cclose' or 'botright copen')
   end, { desc = 'Toggle build errors (quickfix)' })
