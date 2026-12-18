@@ -38,7 +38,7 @@ function M.list()
   return vim.tbl_map(function(x) return x.win end, found)
 end
 
-local labels = { memdiag = 'Diagram', tutor = 'Tutor', tutorcomposer = 'Tutor input', quran = 'Quran' }
+local labels = { memdiag = 'Diagram', tutor = 'Tutor', tutorcomposer = 'Tutor input' }
 local label_bar = '%<%{v:lua.require\'alif.windows\'.label()}'
 
 -- A winbar's expression runs in the window it is drawn for.
@@ -70,8 +70,11 @@ local function refresh_labels()
   for _, win in ipairs(wins) do
     local wo = vim.wo[win]
     if wo.winbar == '' or wo.winbar == label_bar then
-      local lone_loji = #wins == 1 and require('alif.ascii').is_empty(vim.api.nvim_win_get_buf(win))
-      local bar = lone_loji and '' or label_bar
+      local buf = vim.api.nvim_win_get_buf(win)
+      local lone_loji = #wins == 1 and require('alif.ascii').is_empty(buf)
+      -- The Quran reader and mushaf go without the label.
+      local bare = lone_loji or vim.bo[buf].filetype == 'quran'
+      local bar = bare and '' or label_bar
       if wo.winbar ~= bar then wo.winbar = bar end
     end
   end
