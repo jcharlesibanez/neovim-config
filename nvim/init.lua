@@ -9,6 +9,13 @@ vim.opt.mouse = "a"
 vim.opt.mousemoveevent = true
 vim.opt.number = true
 vim.opt.relativenumber = true
+-- Hybrid numbers in shells too: Neovim's own TermOpen hides them.
+vim.api.nvim_create_autocmd("TermOpen", {
+  callback = function()
+    vim.opt_local.number = true
+    vim.opt_local.relativenumber = true
+  end,
+})
 vim.opt.signcolumn = "yes"
 vim.opt.cursorline = true
 vim.opt.cursorlineopt = "number,screenline"
