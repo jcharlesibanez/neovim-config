@@ -59,7 +59,7 @@ function M.label(number_only)
     else
       local path = vim.api.nvim_buf_get_name(buf)
       name = path ~= '' and vim.fn.fnamemodify(path, ':t')
-        or (require('alif.ascii').is_empty(buf) and 'Loji' or 'Untitled')
+        or (require('alif.ascii').is_empty(buf) and 'Empty' or 'Untitled')
     end
   end
   return prefix .. name
@@ -71,9 +71,9 @@ local function refresh_labels()
     local wo = vim.wo[win]
     if wo.winbar == '' or wo.winbar == label_bar then
       local buf = vim.api.nvim_win_get_buf(win)
-      local lone_loji = #wins == 1 and require('alif.ascii').is_empty(buf)
+      local lone_empty = #wins == 1 and require('alif.ascii').is_empty(buf)
       -- The Quran reader and mushaf go without the label.
-      local bare = lone_loji or vim.bo[buf].filetype == 'quran'
+      local bare = lone_empty or vim.bo[buf].filetype == 'quran'
       local bar = bare and '' or label_bar
       if wo.winbar ~= bar then wo.winbar = bar end
     end

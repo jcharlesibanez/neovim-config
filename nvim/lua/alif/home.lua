@@ -61,7 +61,7 @@ local function render(win, buf, folders, selected, hidden)
     lines[#lines + 1] = string.rep(' ', pad) .. label
   end
 
-  center('Home folders', 'AlifLojiLight')
+  center('Home folders', 'AlifAccentLight')
   lines[#lines + 1] = ''
   if #folders == 0 then
     center('No folders found', 'Comment')
@@ -86,7 +86,7 @@ local function render(win, buf, folders, selected, hidden)
             highlight(start, #label, 'AlifHomeSelection')
             cursor = { #lines + 1, math.max(0, start - 1) }
           elseif name and not is_label then
-            highlight(start, #label, index == selected and 'AlifLojiBright' or 'AlifLojiMid')
+            highlight(start, #label, index == selected and 'AlifAccentBright' or 'AlifAccentMid')
           end
           text = text .. string.rep(' ', pad) .. label .. string.rep(' ', tile_width - pad - size + gap)
         end
@@ -97,7 +97,7 @@ local function render(win, buf, folders, selected, hidden)
   lines[#lines + 1] = ''
   local page, pages = math.ceil(first / page_size), math.max(1, math.ceil(#folders / page_size))
   if pages > 1 then
-    center(('Ctrl+h   %d / %d   Ctrl+l'):format(page, pages), 'AlifLojiLight')
+    center(('Ctrl+h   %d / %d   Ctrl+l'):format(page, pages), 'AlifAccentLight')
   end
   center(hidden and 'hjkl Move   Enter Open   H Hide dot folders' or 'hjkl Move   Enter Open   H Show dot folders', 'Comment')
 

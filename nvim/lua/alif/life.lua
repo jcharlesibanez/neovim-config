@@ -1,6 +1,6 @@
 -- Conway's Game of Life in empty windows. Each generation, a live cell with 2 or 3 live neighbors
 -- survives, a dead cell with exactly 3 comes alive, and every other cell dies. The grid wraps
--- around at the edges. New cells are bright and cool down as they age, and dead cells leave a short
+-- around at the edges. New cells are bright and darken as they age (shades of red), and dead cells leave a short
 -- dim trail. Moving the mouse over the window sprinkles new life, and a click drops a glider. When
 -- the board dies out or only repeats itself, fresh random cells are seeded in. The cells are drawn
 -- as virtual lines, so the buffer stays empty and typing works as usual.
@@ -12,14 +12,14 @@ local ns = api.nvim_create_namespace('alif.life')
 local GENERATIONS_PER_SECOND = 10
 local DENSITY = 0.28 -- share of cells alive in a fresh random board
 
--- { character, color } by age for live cells, then the fading trail of dead ones (Catppuccin).
+-- { character, color } by age for live cells, then the fading trail of dead ones (all reds).
 local LIVE = {
-  { '@', '#f9e2af' }, -- just born
-  { '#', '#f5c2e7' },
-  { 'o', '#cba6f7' },
-  { '+', '#89b4fa' }, -- settled into a still life or oscillator
+  { '@', '#ff9a8f' }, -- just born
+  { '#', '#ff5c5c' },
+  { 'o', '#e03a3a' },
+  { '+', '#a82828' }, -- settled into a still life or oscillator
 }
-local TRAIL = { { '.', '#585b70' }, { '.', '#313244' } }
+local TRAIL = { { '.', '#6b2020' }, { '.', '#3d1414' } }
 
 local games = {} -- win -> state, so mouse events can find their window
 M._games = games -- for tests

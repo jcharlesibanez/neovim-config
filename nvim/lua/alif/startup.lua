@@ -4,8 +4,8 @@ local ascii = require('alif.ascii')
 
 local function set_highlights()
   for name, fg in pairs({
-    AlifLojiShadow = '#a24c60', AlifLojiMid = '#ed5d79',
-    AlifLojiLight = '#ff9da9', AlifLojiBright = '#ffd3d7',
+    AlifAccentShadow = '#a24c60', AlifAccentMid = '#ed5d79',
+    AlifAccentLight = '#ff9da9', AlifAccentBright = '#ffd3d7',
     AlifHomeSelection = '#ffd3d7',
   }) do api.nvim_set_hl(0, name, { fg = fg }) end
 end
@@ -19,7 +19,7 @@ function M.show(win)
   end
   vim.wo[win].number, vim.wo[win].relativenumber, vim.wo[win].cursorline = false, false, false
   vim.wo[win].signcolumn, vim.wo[win].foldcolumn = 'no', '0'
-  local group = api.nvim_create_augroup('alif.loji.' .. buf, { clear = true })
+  local group = api.nvim_create_augroup('alif.empty.' .. buf, { clear = true })
   api.nvim_create_autocmd({ 'BufWinLeave', 'InsertEnter', 'TextChanged', 'TextChangedI' }, {
     group = group, buffer = buf, once = true, callback = function()
       if api.nvim_win_is_valid(win) then
@@ -28,7 +28,7 @@ function M.show(win)
       pcall(api.nvim_del_augroup_by_id, group)
     end,
   })
-  require('alif.life').show(win) -- Game of Life in place of the Loji art; see alif/life.lua
+  require('alif.life').show(win) -- Game of Life in empty windows; see alif/life.lua
 end
 
 function M.setup()
