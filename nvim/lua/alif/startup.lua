@@ -28,10 +28,7 @@ function M.show(win)
       pcall(api.nvim_del_augroup_by_id, group)
     end,
   })
-  ascii.show(win, require('alif.loji'), {
-    AlifLojiShadow = '.,:;_-', AlifLojiMid = '=+*~^/\\|',
-    AlifLojiLight = 'oxO#LJI', AlifLojiBright = '@%&',
-  })
+  require('alif.life').show(win) -- Game of Life in place of the Loji art; see alif/life.lua
 end
 
 function M.setup()
