@@ -149,7 +149,7 @@ function M.setup()
     group = group, callback = function() vim.schedule(refresh_labels) end,
   })
   for n = 1, 9 do
-    vim.keymap.set({ 'n', 'i', 't', 'x' }, ('<C-%d>'):format(n), function() M.jump(n) end,
+    vim.keymap.set({ 'i', 't', 'x' }, ('<C-%d>'):format(n), function() M.jump(n) end,
       { desc = ('Go to window %d (left to right)'):format(n) })
     vim.keymap.set('c', ('<C-%d>'):format(n), function()
       if vim.fn.getcmdtype() == ':' then M.jump(n) end
@@ -159,10 +159,18 @@ function M.setup()
     if vim.fn.getcmdtype() ~= ':' then return '<C-l>' end
     return "<Cmd>lua require('alif.windows').next()<CR>"
   end, { expr = true, desc = 'Target the next window for this command' })
-  for _, mode in ipairs({ 'n', 'i', 'x', 't' }) do
+  for _, mode in ipairs({ 'i', 'x', 't' }) do
     vim.keymap.set(mode, '<C-q>', M.new, { desc = 'New window' })
     vim.keymap.set(mode, '<C-c>', M.close, { desc = 'Close window' })
     vim.keymap.set(mode, '<C-l>', M.next, { desc = 'Next window' })
+  end
+  -- Normal-mode Tab prefixes window actions; Insert-mode Tab keeps indentation and completion.
+  vim.keymap.set('n', '<Tab>q', M.new, { desc = 'New window' })
+  vim.keymap.set('n', '<Tab>c', M.close, { desc = 'Close window' })
+  vim.keymap.set('n', '<Tab>l', M.next, { desc = 'Next window' })
+  for n = 1, 9 do
+    vim.keymap.set('n', ('<Tab>%d'):format(n), function() M.jump(n) end,
+      { desc = ('Go to window %d (left to right)'):format(n) })
   end
 end
 
