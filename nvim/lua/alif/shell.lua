@@ -50,8 +50,6 @@ function M.toggle()
     width = width, height = height, style = 'minimal', zindex = 45,
   })
   vim.w[shell.win].alif_shell_owner = owner
-  -- style = 'minimal' hides the number column; put the hybrid numbers back.
-  vim.wo[shell.win].number, vim.wo[shell.win].relativenumber = true, true
   api.nvim_set_current_win(shell.win)
   if needs_job then
     local ok, job = pcall(vim.fn.jobstart, { vim.o.shell }, { term = true })

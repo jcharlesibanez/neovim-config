@@ -143,11 +143,13 @@ end
 
 function M.setup()
   shell.setup()
-  local group = vim.api.nvim_create_augroup('alif.window_labels', { clear = true })
-  vim.api.nvim_create_autocmd({ 'VimEnter', 'WinNew', 'WinClosed', 'TabEnter', 'BufWinEnter', 'TermOpen',
-    'InsertEnter', 'TextChanged' }, {
-    group = group, callback = function() vim.schedule(refresh_labels) end,
-  })
+  if vim.fn.has('linux') == 0 then
+    local group = vim.api.nvim_create_augroup('alif.window_labels', { clear = true })
+    vim.api.nvim_create_autocmd({ 'VimEnter', 'WinNew', 'WinClosed', 'TabEnter', 'BufWinEnter', 'TermOpen',
+      'InsertEnter', 'TextChanged' }, {
+      group = group, callback = function() vim.schedule(refresh_labels) end,
+    })
+  end
   for n = 1, 9 do
     vim.keymap.set({ 'i', 't', 'x' }, ('<C-%d>'):format(n), function() M.jump(n) end,
       { desc = ('Go to window %d (left to right)'):format(n) })
