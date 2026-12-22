@@ -132,6 +132,8 @@ local function load_words()
   return words
 end
 
+-- One step off pure black: kitty makes cells in its own background colour (black) translucent.
+local BLACK = "#000001"
 local function set_hl()
   local hl = function(n, o) vim.api.nvim_set_hl(0, n, o) end
   hl("QuranEnglish", { fg = "#ff4d4d" })
@@ -143,14 +145,14 @@ local function set_hl()
   hl("QuranTitleAr", { fg = "#ff4d4d" })
   hl("QuranMeta", { fg = "#8b6b6b", italic = true })
   hl("QuranBasmala", { fg = "#ff4d4d" })
-  hl("QuranNormal", { fg = "#ff4d4d", bg = "#000000" })
+  hl("QuranNormal", { fg = "#ff4d4d", bg = BLACK })
   hl("QuranCurrent", { bg = "#140708" })
   hl("QuranPlaying", { bg = "#3a1418" })
   hl("QuranHiddenCursor", { blend = 100, nocombine = true }) -- blend 100 = Neovim hides the cursor
-  hl("QuranBookmark", { fg = "#ff4d4d", bg = "#000000" })
-  hl("QuranFloat", { fg = "#ff4d4d", bg = "#000000" })
-  hl("QuranFloatBorder", { fg = "#5a2a2a", bg = "#000000" })
-  hl("QuranFloatTitle", { fg = "#ff4d4d", bg = "#000000", bold = true })
+  hl("QuranBookmark", { fg = "#ff4d4d", bg = BLACK })
+  hl("QuranFloat", { fg = "#ff4d4d", bg = BLACK })
+  hl("QuranFloatBorder", { fg = "#5a2a2a", bg = BLACK })
+  hl("QuranFloatTitle", { fg = "#ff4d4d", bg = BLACK, bold = true })
 end
 M.set_hl = set_hl
 
