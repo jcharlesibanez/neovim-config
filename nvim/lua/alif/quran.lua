@@ -285,9 +285,11 @@ end
 -- Madinah mushaf, where every word is a single glyph drawn from that page's calligraphy. Each
 -- verse in quran.json carries its glyph codes (`g`, words separated by spaces) and page (`gp`).
 -- The fonts (~40–120 KB each) are fetched the first time a surah on their page is opened.
-local PAGE_FONT_URL = "https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p%d.woff2"
+-- Linux takes the uncompressed files: its text shaper (HarfBuzz) can't read WOFF2.
+local PAGE_FONT_TYPE = vim.fn.has("mac") == 1 and "woff2" or "ttf"
+local PAGE_FONT_URL = "https://verses.quran.foundation/fonts/quran/hafs/v2/" .. PAGE_FONT_TYPE .. "/p%d." .. PAGE_FONT_TYPE
 local PAGE_FONT_DIR = vim.fn.stdpath("cache") .. "/quran/qcf2"
-local function page_font(p) return ("%s/p%d.woff2"):format(PAGE_FONT_DIR, p) end
+local function page_font(p) return ("%s/p%d.%s"):format(PAGE_FONT_DIR, p, PAGE_FONT_TYPE) end
 -- After a surah's last verse the page scrolls on by one window's height, to the word Allah alone
 -- in the middle of it: ٱللَّهُ as it opens 2:255 (page 42), in the same calligraphy as the verses.
 local END_PAGE = 42
@@ -883,11 +885,18 @@ end
 -- The verses play back to back in one native/quran_audio.swift process, so a surah sounds like
 -- the one recording it is. A separate `afplay` per verse paused and clicked between verses; it's
 -- only the fallback when the player can't be built (and plays the per-verse recordings).
+-- Linux runs native/quran_audio.py instead (same commands and events), which needs mpv and ffmpeg.
 local AUDIO_SRC = vim.fn.stdpath("config") .. "/native/quran_audio.swift"
 local AUDIO_BIN = vim.fn.stdpath("cache") .. "/quran/quran_audio"
+local MAC = vim.fn.has("mac") == 1
+local AUDIO_CMD = MAC and { AUDIO_BIN }
+  or { "python3", "-I", vim.fn.stdpath("config") .. "/native/quran_audio.py" }
 local AHEAD = 3 -- verses handed to the player before they start, so the next is always ready
 
 local function audio_player(cb)
+  if not MAC then
+    return cb(vim.fn.executable("python3") == 1 and vim.fn.executable("mpv") == 1 and vim.fn.executable("ffmpeg") == 1)
+  end
   local b, s = vim.uv.fs_stat(AUDIO_BIN), vim.uv.fs_stat(AUDIO_SRC)
   if b and not (s and s.mtime.sec > b.mtime.sec) then return cb(true) end
   if vim.fn.executable("swiftc") == 0 then return cb(false) end
@@ -1005,7 +1014,7 @@ local function start_gapless(session)
   session.n, session.sent, session.unstarted = 0, {}, 0
   local pending = ""
   local proc
-  proc = vim.system({ AUDIO_BIN }, {
+  proc = vim.system(AUDIO_CMD, {
     stdin = true,
     stdout = function(_, data)
       if not data then return end
@@ -1048,6 +1057,10 @@ local function start(session)
   audio_player(function(ok)
     if player.session ~= session then return end
     session.gapless = ok
+    if not ok and not MAC then
+      vim.notify("Quran: recitation needs mpv and ffmpeg (sudo pacman -S mpv ffmpeg)", vim.log.levels.WARN)
+      return M.stop()
+    end
     if ok then start_gapless(session) else play_next(session) end
   end)
 end

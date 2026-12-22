@@ -44,6 +44,8 @@ if $mac; then
   { command -v clang++ >/dev/null && command -v lldb >/dev/null; } || missing+=("clang + lldb for the memory diagram: xcode-select --install")
   command -v ollama >/dev/null || [[ -d /Applications/Ollama.app ]] || missing+=("Ollama for the tutor: brew install ollama, then in Neovim /tutor download")
 else
+  { /usr/bin/python3 -c 'import cairo, gi, PIL' 2>/dev/null && command -v mpv >/dev/null && command -v ffmpeg >/dev/null; } \
+    || missing+=("Python, Pango, mpv and ffmpeg for the Quran reader (Arch): sudo pacman -S python-gobject python-cairo python-pillow mpv ffmpeg")
   { command -v g++ >/dev/null && command -v gdb >/dev/null; } || missing+=("g++ + gdb for the memory diagram: sudo apt install g++ gdb")
   command -v ollama >/dev/null || [[ -x $HOME/.local/bin/ollama ]] || missing+=("Ollama for the tutor: ollama.com/download, then in Neovim /tutor download")
 fi

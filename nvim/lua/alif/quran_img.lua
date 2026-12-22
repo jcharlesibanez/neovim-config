@@ -1,7 +1,8 @@
 -- Typeset verse images for :Quran (alif/quran.lua).
 --
 -- Terminal cells can't do justice to Arabic, so in Ghostty/kitty each verse is typeset by
--- CoreText (native/quran_render.swift: Charter for the English, Geeza Pro for the Arabic) into
+-- CoreText (native/quran_render.swift: Charter for the English, Geeza Pro for the Arabic), or on
+-- Linux by Pango (native/quran_render.py, same jobs in, same output), into
 -- a PNG exactly N terminal cells tall, and drawn with the kitty graphics protocol's Unicode
 -- placeholders: the buffer row holds placeholder cells whose text colour is the image number.
 -- Scrolling, cursor movement and highlights all keep working because it's still just text.
@@ -11,6 +12,8 @@ local CONFIG = vim.fn.stdpath("config")
 local SRC = CONFIG .. "/native/quran_render.swift"
 local CACHE = vim.fn.stdpath("cache") .. "/quran"
 local BIN = CACHE .. "/quran_render"
+local PY = CONFIG .. "/native/quran_render.py"
+local MAC = vim.fn.has("mac") == 1
 local VERSION = "v19" -- bump to throw away cached images after changing the typesetting
 
 M.style = {
@@ -30,12 +33,26 @@ local mark = setmetatable({}, { __index = function(t, i)
   t[i] = vim.fn.nr2char(tonumber(DIACRITICS[i], 16)); return t[i]
 end })
 
+-- Can this machine typeset? macOS compiles the Swift renderer; Linux runs the Python one.
+local typesetter
+local function has_typesetter()
+  if typesetter == nil then
+    if MAC then
+      typesetter = vim.fn.executable("swiftc") == 1
+    else
+      local check = 'import cairo, gi, PIL; gi.require_version("PangoCairo", "1.0")'
+      typesetter = vim.fn.executable("python3") == 1 and vim.system({ "python3", "-I", "-c", check }):wait().code == 0
+    end
+  end
+  return typesetter
+end
+
 -- Can this terminal draw placeholder images?
 function M.supported()
   if vim.env.QURAN_TEXT then return false end
   if not (Snacks and Snacks.image) then return false end
   local ok, env = pcall(function() return Snacks.image.terminal.env() end)
-  return ok and env and env.placeholders == true and vim.fn.executable("swiftc") == 1
+  return ok and env and env.placeholders == true and has_typesetter()
 end
 
 function M.cell()
@@ -50,6 +67,7 @@ end
 
 -- Compile the renderer if it's missing or older than its source.
 local function ensure_bin(cb)
+  if not MAC then return cb(true) end
   if not stale(BIN, SRC) then return cb(true) end
   vim.fn.mkdir(CACHE, "p")
   vim.notify("Quran: building the verse typesetter (one time)…")
@@ -93,7 +111,7 @@ function M.typeset(dir, jobs, cb)
   if #todo == 0 then return cb(m) end
   ensure_bin(function(ok)
     if not ok then return cb(nil) end
-    vim.system(vim.list_extend({ BIN }, FONTS), { stdin = vim.json.encode(todo) }, function(r)
+    vim.system(vim.list_extend(MAC and { BIN } or { "python3", "-I", PY }, FONTS), { stdin = vim.json.encode(todo) }, function(r)
       vim.schedule(function()
         if r.code ~= 0 then
           vim.notify("Quran: typesetting failed\n" .. (r.stderr or ""), vim.log.levels.ERROR)

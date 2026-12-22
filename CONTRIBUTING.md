@@ -47,6 +47,7 @@ What each platform uses:
 
 | | Linux | macOS |
 |---|---|---|
+| Quran reader | python-gobject, python-cairo, python-pillow, mpv, ffmpeg (no mushaf yet) | Xcode command line tools |
 | Memory diagram | g++ + gdb | clang + lldb (`xcode-select --install`) |
 | Tutor | Ollama, 30B model if there's ≥24 GB of memory | Ollama (`brew install ollama`), 9B model on 16 GB |
 | App icon | `.desktop` launcher | `~/Applications/Alif.app` |

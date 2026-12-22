@@ -443,6 +443,10 @@ end
 
 -- Open the mushaf at `page` (nil: the cover).
 function M.open(page)
+  -- Its renderer is still macOS only.
+  if vim.fn.has("mac") == 0 then
+    return vim.notify("Quran: the mushaf isn't available on Linux yet", vim.log.levels.WARN)
+  end
   if not img.supported() then
     return vim.notify("Quran: the mushaf needs a terminal that shows images (Ghostty, Kitty)", vim.log.levels.WARN)
   end
