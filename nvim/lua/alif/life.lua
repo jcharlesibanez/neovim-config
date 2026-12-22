@@ -21,6 +21,38 @@ local LIVE = {
 }
 local TRAIL = { { '.', '#6b2020' }, { '.', '#3d1414' } }
 
+-- Hyprland tracks workspaces per terminal window, while Neovim only reports focus.
+local function terminal_pids()
+  local pids, pid = {}, vim.fn.getpid()
+  while pid and pid > 1 do
+    pids[pid] = true
+    local file = io.open('/proc/' .. pid .. '/stat')
+    if not file then break end
+    local stat = file:read('*a')
+    file:close()
+    pid = tonumber(stat:match('^%d+ %b() %S+ (%d+)'))
+  end
+  return pids
+end
+
+local function hyprland_visible(callback)
+  vim.system({ 'hyprctl', 'clients', '-j' }, { text = true }, function(clients_result)
+    vim.system({ 'hyprctl', 'activeworkspace', '-j' }, { text = true }, function(active_result)
+      vim.schedule(function()
+        if clients_result.code ~= 0 or active_result.code ~= 0 then return callback(nil) end
+        local ok_clients, clients = pcall(vim.json.decode, clients_result.stdout)
+        local ok_active, active = pcall(vim.json.decode, active_result.stdout)
+        if not ok_clients or not ok_active then return callback(nil) end
+        local pids = terminal_pids()
+        for _, client in ipairs(clients) do
+          if pids[client.pid] then return callback(client.workspace.id == active.id) end
+        end
+        callback(nil)
+      end)
+    end)
+  end)
+end
+
 local games = {} -- win -> state, so mouse events can find their window
 M._games = games -- for tests
 
@@ -174,6 +206,7 @@ function M.show(win)
     games[win] = nil
     if next(games) == nil then vim.on_key(nil, ns) end
     g.timer:stop(); g.timer:close()
+    if g.workspace_timer then g.workspace_timer:stop(); g.workspace_timer:close() end
     pcall(api.nvim_del_augroup_by_id, group)
     if api.nvim_buf_is_valid(buf) then api.nvim_buf_clear_namespace(buf, ns, 0, -1) end
   end
@@ -185,9 +218,23 @@ function M.show(win)
   api.nvim_create_autocmd('WinResized', { group = group, callback = function()
     if api.nvim_win_is_valid(win) then resize(g) end
   end })
-  -- Pause while Neovim is in the background (saves battery).
-  api.nvim_create_autocmd('FocusLost', { group = group, callback = function() g.timer:stop() end })
-  api.nvim_create_autocmd('FocusGained', { group = group, callback = function() g.timer:again() end })
+  if vim.fn.has('linux') == 1 and vim.env.HYPRLAND_INSTANCE_SIGNATURE then
+    local checking, visible = false, true
+    g.workspace_timer = uv.new_timer()
+    g.workspace_timer:start(0, 1000, vim.schedule_wrap(function()
+      if checking or games[win] ~= g then return end
+      checking = true
+      hyprland_visible(function(current)
+        checking = false
+        if games[win] ~= g or current == nil or current == visible then return end
+        visible = current
+        if visible then g.timer:again() else g.timer:stop() end
+      end)
+    end))
+  else
+    api.nvim_create_autocmd('FocusLost', { group = group, callback = function() g.timer:stop() end })
+    api.nvim_create_autocmd('FocusGained', { group = group, callback = function() g.timer:again() end })
+  end
   api.nvim_create_autocmd('ColorScheme', { group = group, callback = define_highlights })
 
   g.timer = uv.new_timer()
