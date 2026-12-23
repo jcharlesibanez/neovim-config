@@ -1866,6 +1866,7 @@ function M.home()
 end
 
 function M.setup()
+  require("alif.quran_solid").setup()
   vim.api.nvim_create_user_command("Mushaf", function(o)
     local page = o.args ~= "" and tonumber(o.args) or nil
     if o.args ~= "" and (not page or page % 1 ~= 0 or page < 1 or page > 604) then
