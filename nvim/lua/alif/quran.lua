@@ -142,23 +142,23 @@ end
 local BLACK = "#000001"
 local function set_hl()
   local hl = function(n, o) vim.api.nvim_set_hl(0, n, o) end
-  hl("QuranEnglish", { fg = "#ff4d4d" })
-  hl("QuranArabic", { fg = "#ff4d4d" })
-  hl("QuranNum", { fg = "#7a3a3a" })
-  hl("QuranAyah", { fg = "#c9a45c" })
-  hl("QuranSep", { fg = "#3a2a2a" })
-  hl("QuranTitle", { fg = "#ff4d4d", bold = true })
-  hl("QuranTitleAr", { fg = "#ff4d4d" })
-  hl("QuranMeta", { fg = "#8b6b6b", italic = true })
-  hl("QuranBasmala", { fg = "#ff4d4d" })
-  hl("QuranNormal", { fg = "#ff4d4d", bg = BLACK })
-  hl("QuranCurrent", { bg = "#140708" })
-  hl("QuranPlaying", { bg = "#3a1418" })
+  hl("QuranEnglish", { fg = "#ff0000" })
+  hl("QuranArabic", { fg = "#ff0000" })
+  hl("QuranNum", { fg = "#8c0000" })
+  hl("QuranAyah", { fg = "#ff0000" })
+  hl("QuranSep", { fg = "#4a0000" })
+  hl("QuranTitle", { fg = "#ff0000", bold = true })
+  hl("QuranTitleAr", { fg = "#ff0000" })
+  hl("QuranMeta", { fg = "#b30000", italic = true })
+  hl("QuranBasmala", { fg = "#ff0000" })
+  hl("QuranNormal", { fg = "#ff0000", bg = BLACK })
+  hl("QuranCurrent", { bg = "#1c0000" })
+  hl("QuranPlaying", { bg = "#480000" })
   hl("QuranHiddenCursor", { blend = 100, nocombine = true }) -- blend 100 = Neovim hides the cursor
-  hl("QuranBookmark", { fg = "#ff4d4d", bg = BLACK })
-  hl("QuranFloat", { fg = "#ff4d4d", bg = BLACK })
-  hl("QuranFloatBorder", { fg = "#5a2a2a", bg = BLACK })
-  hl("QuranFloatTitle", { fg = "#ff4d4d", bg = BLACK, bold = true })
+  hl("QuranBookmark", { fg = "#ff0000", bg = BLACK })
+  hl("QuranFloat", { fg = "#ff0000", bg = BLACK })
+  hl("QuranFloatBorder", { fg = "#750000", bg = BLACK })
+  hl("QuranFloatTitle", { fg = "#ff0000", bg = BLACK, bold = true })
 end
 M.set_hl = set_hl
 
@@ -1673,7 +1673,7 @@ local function card_jobs(it, px, L, dir)
   end
   local function job(sel)
     local j = { width = px, cellH = ch, padTop = ch * 0.55, padBottom = ch * 0.55, blocks = blocks,
-      frame = sel and 0.95 or 0.22, fill = sel and "#160809" or nil, ruleColor = st.color, radius = ch * 0.45 }
+      frame = sel and 0.95 or 0.22, fill = sel and "#1c0000" or nil, ruleColor = st.color, radius = ch * 0.45 }
     j.out = ("%s/card_%s.png"):format(dir, vim.fn.sha256(vim.json.encode(j)):sub(1, 20))
     return j
   end

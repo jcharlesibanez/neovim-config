@@ -217,7 +217,7 @@ for job in jobs {
     let r = CGFloat(job.radius ?? 18)
     let card = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 1.5, width: Double(W) - 3, height: Double(H) - 3), xRadius: r, yRadius: r)
     if let f = job.fill { color(f).setFill(); card.fill() }
-    if let a = job.frame { color(job.ruleColor ?? "#ff4d4d", a).setStroke(); card.lineWidth = 2; card.stroke() }
+    if let a = job.frame { color(job.ruleColor ?? "#ff0000", a).setStroke(); card.lineWidth = 2; card.stroke() }
   }
   for (i, t) in texts.enumerated() {
     let b = job.blocks[i]
@@ -240,11 +240,11 @@ for job in jobs {
   }
   grid?(job.padTop ?? 0)
   for r in job.rules ?? [] {
-    color(job.ruleColor ?? "#ff4d4d", r.count > 1 ? r[1] : 0.25).setFill()
+    color(job.ruleColor ?? "#ff0000", r.count > 1 ? r[1] : 0.25).setFill()
     NSRect(x: r[0], y: (job.padTop ?? 0) * 0.5, width: 1, height: Double(H) - (job.padTop ?? 0)).fill()
   }
   if let a = job.hrule {
-    color(job.ruleColor ?? "#ff4d4d", a).setFill()
+    color(job.ruleColor ?? "#ff0000", a).setFill()
     NSRect(x: 0, y: Double(H) - 2, width: Double(W), height: 1).fill()
   }
   if let f = job.reveal, f < 1 {

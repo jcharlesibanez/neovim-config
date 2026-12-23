@@ -23,7 +23,7 @@ func rgb(_ hex: Int, _ a: Double = 1) -> CGColor {
   CGColor(srgbRed: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255,
           blue: CGFloat(hex & 255) / 255, alpha: CGFloat(a))
 }
-let RED = 0xff4d4d, DIM = 0x9a4a4a, DEEP = 0x5a2020, PAPER = 0x110505, BANDF = 0x1d0808, EDGE = 0x1a0909, INK = 0x0c0303
+let RED = 0xff0000, DIM = 0xb30000, DEEP = 0x640000, PAPER = 0x110000, BANDF = 0x1f0000, EDGE = 0x1c0000, INK = 0x0c0000
 
 var fontCache = [String: CTFontDescriptor]()
 func fontFile(_ path: String, _ size: Double) -> CTFont {

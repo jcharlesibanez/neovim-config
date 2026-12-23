@@ -14,10 +14,10 @@ local CACHE = vim.fn.stdpath("cache") .. "/quran"
 local BIN = CACHE .. "/quran_render"
 local PY = CONFIG .. "/native/quran_render.py"
 local MAC = vim.fn.has("mac") == 1
-local VERSION = "v19" -- bump to throw away cached images after changing the typesetting
+local VERSION = "v21" -- bump to throw away cached images after changing the typesetting
 
 M.style = {
-  color = "#ff4d4d", dim = "#9a4a4a",
+  color = "#ff0000", dim = "#b30000",
   glow = 0.45, glow_alpha = 0.85, -- the recited verse's glow: blur radius in cells, strength
   en_font = "Palatino-Roman", en_bold = "Palatino-Bold", ar_font = "KFGQPCHAFSUthmanicScript-Regula", bism_font = "Damascus",
   en_scale = 1.4, ar_scale = 2.0, -- font size as a multiple of the terminal's cell height

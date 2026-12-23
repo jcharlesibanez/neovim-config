@@ -12,7 +12,7 @@ import AppKit
 let args = CommandLine.arguments
 let outDir = args.count > 1 ? args[1] : "."
 let frameCount = args.count > 2 ? Int(args[2])! : 40
-let hex = args.count > 3 ? args[3] : "#ff4d4d"
+let hex = args.count > 3 ? args[3] : "#ff0000"
 
 // ── draw the glyph ───────────────────────────────────────────────────────────────
 let fontSize: CGFloat = 280

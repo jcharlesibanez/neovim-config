@@ -18,7 +18,7 @@ local M = {}
 local CONFIG, CACHE = vim.fn.stdpath("config"), vim.fn.stdpath("cache") .. "/quran"
 local SRC = CONFIG .. "/native/mushaf_render.swift"
 local BIN = CACHE .. "/mushaf_render"
-local VERSION = "m1" -- bump to throw away cached pictures after changing the drawing
+local VERSION = "m2" -- bump to throw away cached pictures after changing the drawing
 local OUT = CACHE .. "/mushaf-" .. VERSION
 local PAGES = CACHE .. "/mushaf/pages" -- quran.com's verses-by-page answers, pNNN.json
 local PAGE_URL = "https://api.qurancdn.com/api/qdc/verses/by_page/%d?words=true&word_fields=code_v2,line_number&per_page=all"

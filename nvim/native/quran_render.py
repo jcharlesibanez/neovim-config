@@ -209,7 +209,7 @@ def render(job):
 
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surface)
-    rule_colour = job.get("ruleColor") or "#ff4d4d"
+    rule_colour = job.get("ruleColor") or "#ff0000"
 
     if job.get("frame") is not None or job.get("fill"):
         r, x0, y0, x1, y1 = job.get("radius", 18), 1.5, 1.5, W - 1.5, H - 1.5
