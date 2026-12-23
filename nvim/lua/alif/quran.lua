@@ -31,6 +31,12 @@ local AUDIO_DIR = vim.fn.stdpath("cache") .. "/quran/Husary"
 local SURAH_URL = "https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/%d.mp3"
 local SURAH_DIR = vim.fn.stdpath("cache") .. "/quran/Husary-surah"
 local TIMINGS = vim.fn.stdpath("config") .. "/assets/quran/timings.json"
+-- Each surah's own basmala, which the recordings above leave out: the opening of the same
+-- reciter's full-surah file on mp3quran.net. assets/quran/basmala.json says where in it (ms).
+local BASMALA_URL = "https://server13.mp3quran.net/husr/%03d.mp3"
+local BASMALA_BYTES = "0-399999" -- the first ~24 s, which holds any of the basmalas
+local BASMALA_DIR = vim.fn.stdpath("cache") .. "/quran/Husary-basmala"
+local BASMALAS = vim.fn.stdpath("config") .. "/assets/quran/basmala.json"
 local ns = vim.api.nvim_create_namespace("quran")
 local ns_cur = vim.api.nvim_create_namespace("quran_cursor")
 
@@ -824,12 +830,14 @@ local function audio_file(c, v) return ("%s/%03d%03d.mp3"):format(AUDIO_DIR, c, 
 local function surah_file(c) return ("%s/%03d.mp3"):format(SURAH_DIR, c) end
 
 local fetching = {}
-local function download(url, path, cb)
+local function download(url, path, cb, range)
   if vim.uv.fs_stat(path) then return cb(path) end
   if fetching[path] then table.insert(fetching[path], cb); return end
   fetching[path] = { cb }
   vim.fn.mkdir(vim.fs.dirname(path), "p")
-  vim.system({ "curl", "-sfL", "--retry", "2", "-o", path .. ".part", url }, {}, function(r)
+  local cmd = { "curl", "-sfL", "--retry", "2", "-o", path .. ".part", url }
+  if range then vim.list_extend(cmd, { "-r", range }) end
+  vim.system(cmd, {}, function(r)
     if r.code == 0 then vim.uv.fs_rename(path .. ".part", path) else os.remove(path .. ".part") end
     vim.schedule(function()
       local cbs = fetching[path]
@@ -853,25 +861,47 @@ local function verse_range(c, v)
   return t[1][v], t[1][v + 1] or -1 -- the last verse plays to the end of the recording
 end
 
--- Download every surah's recording, one after another, skipping those already here.
+local basmalas -- [tostring(chapter)] = { from, to } (ms) in that surah's mp3quran file
+local function basmala_range(c)
+  if not basmalas then
+    local f = io.open(BASMALAS, "r")
+    basmalas = f and vim.json.decode(f:read("*a")).chapters or {}
+    if f then f:close() end
+  end
+  return basmalas[tostring(c)]
+end
+local function basmala_file(c) return ("%s/%03d.mp3"):format(BASMALA_DIR, c) end
+local function fetch_basmala(c, cb) download(BASMALA_URL:format(c), basmala_file(c), cb, BASMALA_BYTES) end
+
+-- Download every surah's recording and basmala, one after another, skipping those already here.
 local downloading
 function M.download_all()
   if downloading or vim.fn.executable("curl") == 0 then return end
+  local jobs = {}
+  for c = 1, 114 do
+    if not vim.uv.fs_stat(surah_file(c)) then
+      jobs[#jobs + 1] = function(cb) download(SURAH_URL:format(c), surah_file(c), cb) end
+    end
+  end
+  for c = 1, 114 do
+    if basmala_range(c) and not vim.uv.fs_stat(basmala_file(c)) then
+      jobs[#jobs + 1] = function(cb) fetch_basmala(c, cb) end
+    end
+  end
   downloading = true
-  local c, got, missed = 0, 0, 0
+  local i, got, missed = 0, 0, 0
   local function step()
-    c = c + 1
-    while c <= 114 and vim.uv.fs_stat(surah_file(c)) do c = c + 1 end
-    if c > 114 then
+    i = i + 1
+    if not jobs[i] then
       downloading = false
       if missed > 0 then
-        vim.notify(("Quran: %d surah recordings didn't download; they'll be retried next time"):format(missed), vim.log.levels.WARN)
+        vim.notify(("Quran: %d recordings didn't download; they'll be retried next time"):format(missed), vim.log.levels.WARN)
       elseif got > 0 then
         vim.notify("Quran: every surah's recitation is downloaded")
       end
       return
     end
-    download(SURAH_URL:format(c), surah_file(c), function(path)
+    jobs[i](function(path)
       if path then got = got + 1 else missed = missed + 1 end
       step()
     end)
@@ -908,7 +938,8 @@ local function audio_player(cb)
   end)
 end
 
--- the basmala before a surah is 1:1's recording, shown on the surah's header
+-- The verse recording that stands for an item. A basmala is shown on its surah's header, and
+-- 1:1's recording stands in for it where its own can't be played (no download, or `afplay`).
 local function recording(item)
   if item.basmala then return 1, 1 end
   return item.chapter, item.verse
@@ -916,7 +947,7 @@ end
 
 -- cb(path, fromMs, toMs) for an item: a range of its surah's recording once that's downloaded,
 -- else the verse's own recording; cb(nil) if that couldn't be downloaded.
-local function source(item, cb)
+local function verse_source(item, cb)
   local c, v = recording(item)
   if vim.uv.fs_stat(surah_file(c)) then
     local from, to = verse_range(c, v)
@@ -925,7 +956,18 @@ local function source(item, cb)
   fetch(c, v, function(path) cb(path, 0, -1) end)
 end
 
+-- The same, with a basmala coming from its own surah's recording.
+local function source(item, cb)
+  local range = item.basmala and basmala_range(item.chapter)
+  if not range then return verse_source(item, cb) end
+  fetch_basmala(item.chapter, function(path)
+    if path then return cb(path, range[1], range[2]) end
+    verse_source(item, cb)
+  end)
+end
+
 local function prefetch(item)
+  if item.basmala and basmala_range(item.chapter) then return fetch_basmala(item.chapter, function() end) end
   local c, v = recording(item)
   if not vim.uv.fs_stat(surah_file(c)) then fetch(c, v, function() end) end
 end
@@ -957,8 +999,8 @@ local function began(session, item, upcoming)
   if not session.hooks then refresh_marks() end
   for i = 1, 2 do -- fetch ahead, and typeset the next verses' glow
     local n = upcoming[i]
+    if n then prefetch(n) end
     if n and not n.basmala then
-      prefetch(n)
       if session.hooks then session.hooks.ahead(n)
       elseif n.chapter == state.chapter then prepare_glow(n.chapter, n.verse) end
     end
