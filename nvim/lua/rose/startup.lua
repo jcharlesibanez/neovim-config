@@ -8,6 +8,19 @@ local function set_highlights()
     RoseAccentLight = '#ff9da9', RoseAccentBright = '#ffd3d7',
     RoseHomeSelection = '#ffd3d7',
   }) do api.nvim_set_hl(0, name, { fg = fg }) end
+  api.nvim_set_hl(0, 'RoseHiddenCursor', { blend = 100, nocombine = true }) -- blend 100 hides the cursor
+end
+
+-- No cursor on the home screen. Floats, the command line and insert mode still have one.
+local saved_cursor
+local function hide_cursor()
+  if saved_cursor then return end
+  saved_cursor = vim.o.guicursor
+  vim.o.guicursor = 'n-v-o-sm:block-RoseHiddenCursor,i-ci-ve:ver25-CursorInsert,c:ver25,r-cr:hor20'
+end
+local function show_cursor()
+  if not saved_cursor then return end
+  vim.o.guicursor, saved_cursor = saved_cursor, nil
 end
 
 local ACTIONS = {
@@ -40,6 +53,7 @@ function M.show(win)
     vim.keymap.set('n', key, action, { buffer = buf, nowait = true, desc = 'Home screen' })
   end
   local function restore()
+    show_cursor()
     for key in pairs(ACTIONS) do pcall(vim.keymap.del, 'n', key, { buffer = buf }) end
     if api.nvim_win_is_valid(win) and api.nvim_win_get_buf(win) == buf then
       for option, value in pairs(saved) do vim.wo[win][0][option] = value end
@@ -52,6 +66,13 @@ function M.show(win)
   api.nvim_create_autocmd({ 'BufWinLeave', 'BufReadPre', 'BufNewFile', 'BufFilePost', 'InsertEnter', 'TextChanged', 'TextChangedI' }, {
     group = group, callback = function(ev) if ev.buf == buf then restore() end end,
   })
+  api.nvim_create_autocmd({ 'BufEnter', 'WinEnter' }, {
+    group = group, callback = function() if api.nvim_get_current_buf() == buf then hide_cursor() end end,
+  })
+  api.nvim_create_autocmd({ 'BufLeave', 'WinLeave', 'VimLeavePre' }, {
+    group = group, callback = function() if api.nvim_get_current_buf() == buf then show_cursor() end end,
+  })
+  if api.nvim_get_current_buf() == buf then hide_cursor() end
   require('rose.life').show(win) -- Game of Life in empty windows; see rose/life.lua
 end
 
