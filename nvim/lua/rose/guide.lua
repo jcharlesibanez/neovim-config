@@ -40,6 +40,9 @@ local SECTIONS = {
     { 'Ctrl+p', 'pin file (Harpoon)' }, { 'Space h', 'pinned files menu' },
     { 'Ctrl+1 2 3 4', 'pinned file 1 to 4' },
   } },
+  { 'Notes', {
+    { ':note', 'write a note for this file (or :note path)' }, { 'Space n', 'expand or minimize the note' },
+  } },
   { 'Git', {
     { 'Space gg', 'lazygit' }, { 'Space gh', 'history of this line' }, { 'Space ub', 'blame on the line' },
     { 'Space gd', 'diff of uncommitted changes' }, { 'Space gf  gl', 'history: this file / all commits' },

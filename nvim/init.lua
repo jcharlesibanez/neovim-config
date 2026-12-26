@@ -293,3 +293,4 @@ require("rose.cppsemi").setup() -- class/struct/union/enum bodies close with `};
 require("rose.deletepreview").setup()
 require("rose.asmr").setup()
 require("rose.music").setup()
+require("rose.notes").setup() -- :note pins a Markdown note to any file or folder

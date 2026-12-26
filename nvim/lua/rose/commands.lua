@@ -14,6 +14,11 @@ local LIST = {
     { ':focus [min|off]', 'just the code, with a breathing 🌹 Pomodoro timer' },
     { ':tutor', 'the local Qwen tutor (/tutor help inside it lists its commands)' },
   } },
+  { 'Notes', {
+    { ':note PATH -m "text"', 'pin a note to a file or folder' },
+    { ':note [PATH]', 'write it in Markdown (no path: this file)' },
+    { ':note PATH -d', 'delete it · Space n expands or minimizes' },
+  } },
   { 'Code', {
     { ':run', 'run the current file (CMake projects build and run)' },
     { ':build', 'build the CMake project, errors in the quickfix list' },

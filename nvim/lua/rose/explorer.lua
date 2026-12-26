@@ -288,6 +288,7 @@ end
 
 local function preview()
   local item = selected()
+  require('rose.notes').focus(item and item.path or current_dir())
   if not item then return set_preview({}, basename(current_dir()) .. '/  ·  empty', nil) end
   local st = uv.fs_stat(item.path)
   if item.dir then
@@ -572,6 +573,7 @@ function M.close()
   if not S then return end
   local s = S
   S = nil
+  require('rose.notes').focus(nil)
   pcall(api.nvim_del_augroup_by_id, s.group)
   if api.nvim_get_mode().mode:match('^i') then vim.cmd.stopinsert() end
   for _, win in pairs(s.wins) do
