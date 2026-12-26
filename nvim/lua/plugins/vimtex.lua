@@ -25,9 +25,9 @@ return {
         vim.g.vimtex_view_method = "general"
         vim.g.vimtex_view_general_viewer = mac and "open" or "xdg-open"
       end
-      -- In Ghostty/kitty the PDF shows in a split inside Neovim instead (alif/latex.lua),
+      -- In Ghostty/kitty the PDF shows in a split inside Neovim instead (rose/latex.lua),
       -- so don't also pop the outside viewer open after each compile. <space>lv still opens it.
-      if require("alif.latex").inline_supported() then vim.g.vimtex_view_automatic = 0 end
+      if require("rose.latex").inline_supported() then vim.g.vimtex_view_automatic = 0 end
 
       -- Live preview compiles constantly and half-typed LaTeX fails often: don't pop the
       -- error list open or print a message on every compile. <space>le shows errors.
@@ -35,7 +35,7 @@ return {
       vim.g.vimtex_compiler_silent = 1
     end,
     config = function()
-      require("alif.latex").setup() -- live preview: split in Ghostty/kitty (else Skim), refreshes as you type
+      require("rose.latex").setup() -- live preview: split in Ghostty/kitty (else Skim), refreshes as you type
     end,
   },
 }

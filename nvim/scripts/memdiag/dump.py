@@ -1,4 +1,4 @@
-# Run inside gdb by the study-mode memory diagram (lua/alif/memdiag.lua).
+# Run inside gdb by the study-mode memory diagram (lua/rose/memdiag.lua).
 # Runs your program to a line, then writes a JSON snapshot of memory: the call stack and
 # every variable in it, the heap blocks (typed by whatever points at them), your classes
 # (layout, bases, vtables), globals, the constructor/destructor/new/delete trace, and output.

@@ -2,7 +2,7 @@ return {
   {
     "neovim/nvim-lspconfig",
     dependencies = {
-      { "williamboman/mason.nvim", opts = {} },
+      { "williamboman/mason.nvim", opts = { ui = { border = "single" } } },
       {
         "williamboman/mason-lspconfig.nvim",
         opts = {
@@ -36,7 +36,7 @@ return {
       vim.lsp.config("pyright", {
         before_init = function(_, config)
           config.settings = vim.tbl_deep_extend("force", config.settings or {}, {
-            python = { pythonPath = require("alif.workbench").python(config.root_dir or vim.fn.getcwd()) },
+            python = { pythonPath = require("rose.workbench").python(config.root_dir or vim.fn.getcwd()) },
           })
         end,
       })
@@ -48,11 +48,18 @@ return {
           local map = function(lhs, rhs, desc)
             vim.keymap.set("n", lhs, rhs, { buffer = event.buf, desc = desc })
           end
-          map("gd", vim.lsp.buf.definition, "Go to Definition")
-          map("gr", vim.lsp.buf.references, "Find References")
+          -- Code navigation: one result jumps straight there, several open a searchable list.
+          map("gd", function() Snacks.picker.lsp_definitions() end, "Go to Definition")
+          map("gD", function() Snacks.picker.lsp_declarations() end, "Go to Declaration")
+          vim.keymap.set("n", "gr", function() Snacks.picker.lsp_references() end,
+            { buffer = event.buf, nowait = true, desc = "Find References" })
+          map("gI", function() Snacks.picker.lsp_implementations() end, "Go to Implementation")
+          map("gy", function() Snacks.picker.lsp_type_definitions() end, "Go to Type Definition")
+          map("<leader>fs", function() Snacks.picker.lsp_symbols() end, "Symbols in File")
+          map("<leader>fd", function() Snacks.picker.diagnostics() end, "Errors and Warnings")
           map("K", vim.lsp.buf.hover, "Code Documentation")
           map("<leader>ca", vim.lsp.buf.code_action, "Code Action")
-          map("<leader>rn", vim.lsp.buf.rename, "Rename Symbol")
+          map("<leader>cr", vim.lsp.buf.rename, "Rename Symbol")
         end,
       })
     end,
@@ -95,8 +102,8 @@ return {
           { name = "nvim_lsp" }, { name = "luasnip" }, { name = "path" },
         }, { { name = "buffer", keyword_length = 3 } }),
         window = {
-          completion = cmp.config.window.bordered(),
-          documentation = cmp.config.window.bordered(),
+          completion = cmp.config.window.bordered({ border = "single" }),
+          documentation = cmp.config.window.bordered({ border = "single" }),
         },
       })
     end,

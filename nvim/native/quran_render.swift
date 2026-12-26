@@ -1,4 +1,4 @@
-// Typesets Quran verses into PNGs for the Neovim :Quran reader (alif/quran.lua).
+// Typesets Quran verses into PNGs for the Neovim :Quran reader (rose/quran.lua).
 //
 // Reads a JSON array of jobs on stdin. Each job is one image made of text blocks placed side by
 // side or stacked (`after`); the image is `width` px wide and as tall as its tallest block plus padding, rounded up

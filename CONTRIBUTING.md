@@ -1,6 +1,6 @@
 # Versioning
 
-Every commit to Alif gets a version tag, `vX.Y.Z`. `:Update` (or `:update`)
+Every commit to Rose gets a version tag, `vX.Y.Z`. `:Update` (or `:update`)
 reads that tag to show which version you're on, so read this before you commit.
 
 ## Which number to bump
@@ -41,7 +41,7 @@ bash ~/.config/nvim/scripts/setup.sh
 ```
 
 It links the `nvim` wrapper that `:refresh` needs, puts `~/.local/bin` first on PATH,
-installs the Alif app with its icon, and lists what's still missing.
+and lists what's still missing.
 
 What each platform uses:
 
@@ -50,6 +50,5 @@ What each platform uses:
 | Quran reader | python-gobject, python-cairo, python-pillow, mpv, ffmpeg (no mushaf yet) | Xcode command line tools |
 | Memory diagram | g++ + gdb | clang + lldb (`xcode-select --install`) |
 | Tutor | Ollama, 30B model if there's ≥24 GB of memory | Ollama (`brew install ollama`), 9B model on 16 GB |
-| App icon | `.desktop` launcher | `~/Applications/Alif.app` |
 
 On macOS, if the diagram says lldb couldn't start the program, run `sudo DevToolsSecurity -enable` once.

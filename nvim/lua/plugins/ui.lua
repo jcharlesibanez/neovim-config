@@ -45,8 +45,6 @@ return {
         -- Universal border colour — applies to every float and split
         vim.api.nvim_set_hl(0, 'FloatBorder',  { fg = RED })
         vim.api.nvim_set_hl(0, 'WinSeparator', { fg = RED })
-        vim.api.nvim_set_hl(0, 'StatusLine', { link = 'WinSeparator' })
-        vim.api.nvim_set_hl(0, 'StatusLineNC', { link = 'WinSeparator' })
         vim.api.nvim_set_hl(0, 'NormalFloat',  { bg = BG  })
         -- Snacks
         vim.api.nvim_set_hl(0, 'SnacksPickerBorder',       { fg = RED })
@@ -64,9 +62,9 @@ return {
         vim.api.nvim_set_hl(0, 'SnacksPickerPathHidden',  { fg = '#c25a6c' })
         vim.api.nvim_set_hl(0, 'SnacksPickerPathIgnored', { fg = '#94485a' })
         vim.api.nvim_set_hl(0, 'SnacksPickerListCursorLine', { bg = 'NONE', bold = true })
-        -- Pickers (files, grep, :Quran search…) get a solid backdrop: on the see-through terminal
-        -- the desktop showed through them. The explorer sidebar is a picker too, but it stays
-        -- clear: its on_show in plugins/dashboard.lua points it at the PickerClear* groups.
+        -- Other pickers (:Quran search…) get a solid backdrop: on the see-through terminal
+        -- the desktop showed through them. Files, grep and the explorer
+        -- sidebar stay clear: their on_show in plugins/dashboard.lua uses the PickerClear* groups.
         local SOLID = '#080608'
         for _, g in ipairs({ 'SnacksPicker', 'SnacksPickerInput', 'SnacksPickerList', 'SnacksPickerPreview', 'SnacksPickerBox' }) do
           vim.api.nvim_set_hl(0, g, { bg = SOLID })
@@ -78,21 +76,28 @@ return {
         vim.api.nvim_set_hl(0, 'PickerClear',       { bg = 'NONE' })
         vim.api.nvim_set_hl(0, 'PickerClearBorder', { fg = RED, bg = 'NONE' })
         vim.api.nvim_set_hl(0, 'PickerClearTitle',  { fg = RED, bg = 'NONE', bold = true })
-        -- Agent indicator badge
-        vim.api.nvim_set_hl(0, 'AgentIndicator',       { fg = RED, bg = BG, bold = true })
-        vim.api.nvim_set_hl(0, 'AgentIndicatorBorder', { fg = RED, bg = BG })
-        vim.api.nvim_set_hl(0, 'AgentLogo',            { fg = '#d77757', bg = BG })        -- Claude Code's crab coral
-        vim.api.nvim_set_hl(0, 'AgentLogoEye',         { fg = '#d77757', bg = '#000000' }) -- crab cells with its black eyes
-        vim.api.nvim_set_hl(0, 'AgentAttention',       { fg = RED, bg = BG, bold = true }) -- blinking "!" next to the crab
-        vim.api.nvim_set_hl(0, 'AgentTime',            { fg = '#8b949e', bg = BG })        -- time under the crab, Claude Code's grey
-        -- Codex badge: the OpenAI knot in white, stars twinkling from dim to bright.
-        vim.api.nvim_set_hl(0, 'CodexLogo',            { fg = '#e6e6e6', bg = BG })
-        vim.api.nvim_set_hl(0, 'CodexStarDim',         { fg = '#6b7280', bg = BG })
-        vim.api.nvim_set_hl(0, 'CodexStar',            { fg = '#c9d1d9', bg = BG })
-        vim.api.nvim_set_hl(0, 'CodexStarBright',      { fg = '#ffffff', bg = BG, bold = true })
-
         -- Dim grey italic: :Music now-playing badge, LaTeX preview page bar.
         vim.api.nvim_set_hl(0, 'BadgeDim', { fg = '#8b949e', bg = BG, italic = true })
+
+        vim.api.nvim_set_hl(0, 'SnacksIndent',      { fg = '#2a1a22' })
+        vim.api.nvim_set_hl(0, 'SnacksIndentScope', { fg = '#7d464f' })
+        vim.api.nvim_set_hl(0, 'TreesitterContext', { bg = '#160e14' })
+
+        -- One look for every popup: red single border, bold red title, clear background.
+        for _, g in ipairs({ 'FloatTitle', 'WhichKeyTitle', 'NoiceCmdlinePopupTitle', 'NoiceConfirmBorder' }) do
+          vim.api.nvim_set_hl(0, g, { fg = RED, bold = true })
+        end
+        for _, g in ipairs({ 'WhichKeyBorder', 'NoiceCmdlinePopupBorder', 'NoiceCmdlinePopupBorderSearch',
+          'NoicePopupmenuBorder', 'LazyBorder', 'DapUIFloatBorder' }) do
+          vim.api.nvim_set_hl(0, g, { fg = RED })
+        end
+        vim.api.nvim_set_hl(0, 'NoiceCmdlineIcon', { fg = RED })
+        vim.api.nvim_set_hl(0, 'NoiceCmdlineIconSearch', { fg = RED })
+        vim.api.nvim_set_hl(0, 'WhichKey', { fg = '#ff7a8c', bold = true })
+        vim.api.nvim_set_hl(0, 'WhichKeyGroup', { fg = '#ffc2cb' })
+        for _, g in ipairs({ 'DapUIScope', 'DapUIDecoration', 'DapUIStoppedThread', 'DapUIBreakpointsPath' }) do
+          vim.api.nvim_set_hl(0, g, { fg = RED })
+        end
 
         -- Lines a pending `d{count}j/k` would delete.
         vim.api.nvim_set_hl(0, 'DeletePreview',   { fg = '#080608', bg = RED, bold = true })
@@ -187,6 +192,7 @@ return {
   },
   { "lewis6991/gitsigns.nvim", event = "BufReadPre", opts = {
     signs = { add = { text = "▎" }, change = { text = "▎" }, delete = { text = "" }, topdelete = { text = "" }, changedelete = { text = "▎" } },
-    current_line_blame = false,
+    current_line_blame = true, -- who last changed this line, shown after it
+    current_line_blame_opts = { delay = 500 },
   } },
 }

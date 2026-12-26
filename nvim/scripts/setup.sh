@@ -7,8 +7,7 @@
 #    :refresh restart Neovim in place.
 # 2. Makes sure ~/.local/bin comes first on PATH (adds one line to ~/.zshrc and/or ~/.bashrc
 #    if it isn't already there), so typing `nvim` goes through the wrapper.
-# 3. Installs the Alif app with the ا icon (scripts/logo/install.sh).
-# 4. Says what's still missing for the memory diagram and the tutor.
+# 3. Says what's still missing for the memory diagram and the tutor.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 mac=false; [[ $(uname) == Darwin ]] && mac=true
@@ -20,7 +19,7 @@ chmod +x "$here/refresh/nvim"
 echo "linked ~/.local/bin/nvim → scripts/refresh/nvim"
 
 # 2. PATH
-line='export PATH="$HOME/.local/bin:$PATH" # Alif: nvim wrapper for :refresh'
+line='export PATH="$HOME/.local/bin:$PATH" # Rose: nvim wrapper for :refresh'
 rcs=()
 $mac && rcs+=("$HOME/.zshrc")
 [[ -f $HOME/.bashrc ]] && rcs+=("$HOME/.bashrc")
@@ -33,10 +32,7 @@ for rc in "${rcs[@]}"; do
   fi
 done
 
-# 3. the app
-bash "$here/logo/install.sh"
-
-# 4. what's missing
+# 3. what's missing
 missing=()
 command -v ghostty >/dev/null || [[ -d /Applications/Ghostty.app ]] || command -v kitty >/dev/null \
   || missing+=("Ghostty or kitty for images (LaTeX preview, Codex logo): ghostty.org/download or sw.kovidgoyal.net/kitty")

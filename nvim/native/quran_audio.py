@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Linux version of quran_audio.swift, the recitation player for alif/quran.lua.
+"""Linux version of quran_audio.swift, the recitation player for rose/quran.lua.
 
 Same protocol. Commands on stdin, one per line:
   add <id> <fromMs> <toMs> <path>   queue that range of the file (toMs -1 = to the end)

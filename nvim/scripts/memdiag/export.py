@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders the memory diagram to an image, in Alif's glass style: the panel's text and
+"""Renders the memory diagram to an image, in Rose's glass style: the panel's text and
 colors on a dark rounded tile with a neon-red rim and a red glow, like the app icon.
 One frame makes a PNG; several (the replay) make an animated GIF.
 
@@ -21,7 +21,7 @@ RED = (255, 26, 58)
 SIZE = 26          # font size (px)
 PAD = 44           # inside the tile
 MARGIN = 28        # around the tile
-HEADER = 0         # the diagram draws its own "ا memory" header
+HEADER = 0         # the diagram draws its own "🌹 memory" header
 FOOTER = 40        # file · date, small, under the diagram
 
 MONO = [  # regular, bold, italic
@@ -121,7 +121,7 @@ def cells(line, marks):
 
 
 def tile(w, h):
-    """Alif's glass tile: dark gradient, red glow at the bottom, neon rim, soft shadow."""
+    """Rose's glass tile: dark gradient, red glow at the bottom, neon rim, soft shadow."""
     W, H = w + 2 * MARGIN, h + 2 * MARGIN
     base = Image.new("RGBA", (W, H), (11, 12, 15, 255))
     mask = Image.new("L", (W, H), 0)

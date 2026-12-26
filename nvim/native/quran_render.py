@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Linux version of quran_render.swift, for the Neovim :Quran reader (alif/quran_img.lua).
+"""Linux version of quran_render.swift, for the Neovim :Quran reader (rose/quran_img.lua).
 
 Same protocol: font files as arguments, a JSON array of jobs on stdin, one PNG per job, and
 "<rows>\\t<out>" printed for each. quran_render.swift documents the job fields. Text is laid

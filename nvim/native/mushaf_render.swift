@@ -1,4 +1,4 @@
-// Draws the mushaf view of the Neovim :Quran reader (alif/quran_mushaf.lua): the book's
+// Draws the mushaf view of the Neovim :Quran reader (rose/quran_mushaf.lua): the book's
 // cover, its open spreads (the Madinah mushaf's 15-line pages, in quran.com's page fonts) and its
 // back cover, illuminated in red on black. Reads one JSON request on stdin:
 //   { pagesDir, fontDir, suraFont, uthmani, basmala, names: [114 Arabic surah names],

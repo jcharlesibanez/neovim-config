@@ -1,4 +1,4 @@
-// Gapless recitation player for the Neovim :Quran reader (alif/quran.lua).
+// Gapless recitation player for the Neovim :Quran reader (rose/quran.lua).
 //
 // The reader plays each surah from one recording and queues it verse by verse: a verse
 // is a time range of the surah's file. Ranges are queued back to back on one audio

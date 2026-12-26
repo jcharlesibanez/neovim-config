@@ -4,7 +4,7 @@ return {
   {
     "Eandrju/cellular-automaton.nvim",
     cmd = "CellularAutomaton",
-    keys = { { "<leader>fml", "<cmd>CellularAutomaton make_it_rain<CR>", desc = "Make it rain" } },
+    keys = { { "<leader>ur", "<cmd>CellularAutomaton make_it_rain<CR>", desc = "Make it rain" } },
     init = function()
       vim.api.nvim_create_user_command("Rain", "CellularAutomaton make_it_rain", { desc = "Code falls like sand" })
       vim.api.nvim_create_user_command("Life", "CellularAutomaton game_of_life", { desc = "Code plays the Game of Life" })
