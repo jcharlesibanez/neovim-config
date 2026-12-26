@@ -6,7 +6,8 @@
 --   :note                    the file you're in
 --   <leader>n                expand a long note, or minimize the bubble
 --
--- The bubble shows the note for the file you're in, then the notes of the folders above it.
+-- The bubble shows the note for the file you're in at the bottom, with the notes of the folders
+-- it's in stacked above, the nearest folder lowest.
 -- In the explorer it follows the item under the cursor.
 --
 -- Each note is one Markdown file in stdpath('data')/rose-notes, named after the path it
@@ -18,14 +19,16 @@ local ns = api.nvim_create_namespace('rose.notes')
 local DIR = vim.fn.stdpath('data') .. '/rose-notes'
 local CONDENSED = 6 -- most text rows before a note is condensed
 local MAXW = 48
-local RED, FG = '#8f0e22', '#ffffff'
+local MARGIN = 1 -- empty rows between the lowest note and the status line
+-- The same red and ink as the status line's NORMAL pill.
+local RED, FG = '#ff1a3a', '#080608'
 
 local target          -- path whose notes are showing
 local focused         -- set by the explorer: it overrides the current file
 local expanded = false
 local minimized = false
 local long = false    -- the current note doesn't fit condensed
-local win, buf
+local bubbles = {}    -- one { win, buf } per note, top to bottom, so each is only as wide as its text
 
 -- ── Storage ─────────────────────────────────────────────────────────────────────────
 -- One spelling per file: absolute, no trailing slash, symlinks followed (~/.config/nvim is one).
@@ -173,22 +176,33 @@ local function set_highlights()
   local hl = function(n, spec) api.nvim_set_hl(0, n, spec) end
   hl('NoteBubble', { fg = FG, bg = RED })
   hl('NoteEdge', { fg = RED, bg = 'NONE' })
-  hl('NoteTitle', { fg = '#ffb3bd', bold = true })
-  hl('NoteHint', { fg = '#ffb3bd', italic = true })
+  hl('NotePill', { fg = FG, bg = RED, bold = true })
+  hl('NoteTitle', { fg = FG, bold = true })
+  hl('NoteHint', { fg = '#4a0610', italic = true })
   hl('NoteH1', { fg = FG, bold = true, underline = true })
   hl('NoteH', { fg = FG, bold = true })
   hl('NoteBold', { bold = true })
   hl('NoteItalic', { italic = true })
   hl('NoteStrike', { strikethrough = true })
   hl('NoteLink', { underline = true })
-  hl('NoteCode', { fg = '#ffe08a', bg = '#5c0714' })
+  hl('NoteCode', { fg = '#ffd8dc', bg = '#160e14' })
+end
+
+-- Close the bubbles from number `from` on.
+local function close_from(from)
+  local closed = false
+  for i = #bubbles, from, -1 do
+    if api.nvim_win_is_valid(bubbles[i].win) then
+      pcall(api.nvim_win_close, bubbles[i].win, true)
+      closed = true
+    end
+    bubbles[i] = nil
+  end
+  return closed
 end
 
 local function hide()
-  local shown = win and api.nvim_win_is_valid(win)
-  if shown then pcall(api.nvim_win_close, win, true) end
-  win = nil
-  if shown then require('rose.toast').reflow() end
+  if close_from(1) then require('rose.toast').reflow() end
 end
 
 -- The noted paths that apply to `path`: itself first, then each folder above it.
@@ -209,6 +223,68 @@ local function name_of(path)
   return vim.fs.basename(path) .. (vim.fn.isdirectory(path) == 1 and '/' or '')
 end
 
+-- Draw bubble number `i`. One row is a pill like the status line's mode. More rows are one solid
+-- block: the round caps are a single row tall, so its four corners are cut with block glyphs.
+local CORNERS = { '\u{1fb41}', '\u{1fb4c}', '\u{1fb52}', '\u{1fb5d}' } -- top left, top right, bottom left, bottom right
+local function show(i, rows, row_width, top, edge, lone)
+  local inner = 1
+  for _, row in ipairs(rows) do inner = math.max(inner, row_width(row)) end
+  local lines, marks, fills = {}, {}, {}
+  for r, row in ipairs(rows) do
+    local left, right = ' ', ' '
+    if #rows == 1 then left, right = '\u{e0b6}', '\u{e0b4}'
+    elseif r == 1 then left, right = CORNERS[1], CORNERS[2]
+    elseif r == #rows then left, right = CORNERS[3], CORNERS[4] end
+    local text = left
+    for _, piece in ipairs(row) do
+      for depth, group in ipairs(piece[2] or {}) do -- innermost style first: it wins
+        marks[#marks + 1] = { r - 1, #text, #text + #piece[1], group, 200 - depth }
+      end
+      text = text .. piece[1]
+    end
+    text = text .. string.rep(' ', inner - row_width(row))
+    lines[r] = text .. right
+    local edge_row = r == 1 or r == #rows
+    fills[r] = { r - 1, edge_row and #left or 0, edge_row and #text or #lines[r] }
+  end
+  local width = inner + 2
+
+  local b = bubbles[i] or {}
+  bubbles[i] = b
+  if not (b.buf and api.nvim_buf_is_valid(b.buf)) then
+    b.buf = api.nvim_create_buf(false, true)
+    vim.bo[b.buf].bufhidden = 'hide'
+  end
+  api.nvim_buf_set_lines(b.buf, 0, -1, false, lines)
+  api.nvim_buf_clear_namespace(b.buf, ns, 0, -1)
+  -- Red everywhere but the end cells of the first and last row, which are see-through outside
+  -- their shape.
+  local fill = lone and 'NotePill' or 'NoteBubble' -- a lone pill is bold, like the mode
+  for _, f in ipairs(fills) do
+    api.nvim_buf_set_extmark(b.buf, ns, f[1], f[2], { end_col = f[3], hl_group = fill, priority = 50 })
+  end
+  for _, m in ipairs(marks) do
+    api.nvim_buf_set_extmark(b.buf, ns, m[1], m[2], { end_col = m[3], hl_group = m[4], priority = m[5] })
+  end
+
+  local cfg = {
+    relative = 'editor', width = width, height = #lines, style = 'minimal', focusable = false,
+    zindex = focused and 70 or 40, border = 'none', row = top, col = math.max(0, edge - width - 1),
+  }
+  if b.win and api.nvim_win_is_valid(b.win) and api.nvim_win_get_tabpage(b.win) == api.nvim_get_current_tabpage() then
+    api.nvim_win_set_config(b.win, cfg)
+    api.nvim_win_set_buf(b.win, b.buf)
+  else
+    if b.win and api.nvim_win_is_valid(b.win) then api.nvim_win_close(b.win, true) end
+    cfg.noautocmd = true
+    b.win = api.nvim_open_win(b.buf, false, cfg)
+    vim.wo[b.win].winblend = 0
+    vim.wo[b.win].wrap = false
+  end
+  vim.w[b.win].rose_margin = rows.gap -- toasts keep clear of the space too
+  vim.wo[b.win].winhighlight = 'Normal:NoteEdge,NormalFloat:NoteEdge'
+end
+
 local function draw()
   local shown = focused or target
   local notes = shown and chain(shown) or {}
@@ -216,54 +292,71 @@ local function draw()
 
   local room = vim.o.lines - vim.o.cmdheight - (vim.o.laststatus > 0 and 1 or 0)
   local maxw = math.max(12, math.min(MAXW, vim.o.columns - 6))
-  local rows = {}
+  local function row_width(row)
+    local w = 0
+    for _, piece in ipairs(row) do w = w + vim.fn.strdisplaywidth(piece[1]) end
+    return w
+  end
+
+  local groups, total = {}, #notes - 1 -- one group of rows per note, closest first
   for i, note in ipairs(notes) do
-    if i > 1 then rows[#rows + 1] = {} end
-    wrap({ { name_of(note.path), { 'NoteTitle' } } }, maxw, 0, rows)
-    markdown(note.lines, maxw, rows)
+    local own = {}
+    wrap({ { name_of(note.path), { 'NoteTitle' } } }, maxw, 0, own)
+    markdown(note.lines, maxw, own)
+    -- A one-line note shares a row with its name.
+    if #own == 2 and row_width(own[1]) + row_width(own[2]) + 3 <= maxw then
+      own[1][#own[1] + 1] = { ' · ', {} }
+      own = { vim.list_extend(own[1], own[2]) }
+    end
+    groups[i] = own
+    total = total + #own
+  end
+
+  -- The closest note sits lowest, each folder above it higher up. When they don't all fit,
+  -- the closest gets the room first. `false` is the see-through gap between two notes.
+  local function stack(budget)
+    local out = {}
+    for i, own in ipairs(groups) do
+      local gap = i > 1 and 1 or 0
+      local take = math.min(#own, budget - gap)
+      if take <= 0 then break end
+      budget = budget - take - gap
+      if gap == 1 then table.insert(out, 1, false) end
+      for j = take, 1, -1 do table.insert(out, 1, own[j]) end
+    end
+    return out
   end
 
   local function hint(text) return { { vim.fn.strcharpart(text, 0, maxw), { 'NoteHint' } } } end
-  long = #rows > CONDENSED
+  long = total > CONDENSED
+  local rows
   if minimized and not long then
     rows = { { { '● note', { 'NoteTitle' } } } }
   else
-    local fit = math.max(2, room - 3) -- the two edges and one row of breathing space
+    local fit = math.max(2, room - 2) -- a row of space below, one above
     local limit = math.min(expanded and fit or CONDENSED, fit)
-    if #rows > limit then
-      local more = #rows - limit + 1
-      rows = vim.list_slice(rows, 1, limit - 1)
+    if total > limit then
+      rows = stack(limit - 1)
+      local more = total - #rows
       rows[#rows + 1] = hint(expanded and ('… %d more · :note to read all'):format(more)
         or ('… %d more · Space n'):format(more))
-    elseif long then
-      rows[#rows + 1] = hint('Space n to minimize')
+    else
+      rows = stack(total)
+      if long then rows[#rows + 1] = hint('Space n to minimize') end
     end
   end
 
-  local lines, marks, width = {}, {}, 1
-  for r, row in ipairs(rows) do
-    local text = ''
-    for _, piece in ipairs(row) do
-      for _, group in ipairs(piece[2] or {}) do
-        marks[#marks + 1] = { r - 1, #text, #text + #piece[1], group }
-      end
-      text = text .. piece[1]
+  -- A segment is one note, with its own width and window. The hint line is part of the lowest.
+  local segments, open = {}, false
+  for _, row in ipairs(rows) do
+    if row == false then
+      segments[#segments].gap, open = 1, false
+    else
+      if not open then segments[#segments + 1], open = { gap = 0 }, true end
+      table.insert(segments[#segments], row)
     end
-    lines[r] = text
-    width = math.max(width, vim.fn.strdisplaywidth(text))
   end
-
-  if not (buf and api.nvim_buf_is_valid(buf)) then
-    buf = api.nvim_create_buf(false, true)
-    vim.bo[buf].bufhidden = 'hide'
-  end
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  -- Later marks have priority, so apply outer styles (listed last) first.
-  for i = #marks, 1, -1 do
-    local m = marks[i]
-    api.nvim_buf_set_extmark(buf, ns, m[1], m[2], { end_col = m[3], hl_group = m[4], priority = 200 - i % 100 })
-  end
+  segments[#segments].gap = MARGIN -- the space above the status line
 
   local toast = require('rose.toast')
   local edge = vim.o.columns
@@ -271,24 +364,14 @@ local function draw()
     local ok, e = pcall(toast.edge)
     edge = ok and e or edge
   end
-  local cfg = {
-    relative = 'editor', width = width, height = #lines, style = 'minimal', focusable = false,
-    zindex = focused and 70 or 40,
-    row = math.max(0, room - #lines - 2), col = math.max(0, edge - width - 3),
-    -- half blocks, so the edge reads as one rounded red shape
-    border = vim.tbl_map(function(c) return { c, 'NoteEdge' } end, { '▗', '▄', '▖', '▌', '▘', '▀', '▝', '▐' }),
-  }
-  if win and api.nvim_win_is_valid(win) and api.nvim_win_get_tabpage(win) == api.nvim_get_current_tabpage() then
-    api.nvim_win_set_config(win, cfg)
-  else
-    if win and api.nvim_win_is_valid(win) then api.nvim_win_close(win, true) end
-    cfg.noautocmd = true
-    win = api.nvim_open_win(buf, false, cfg)
-    vim.wo[win].winhighlight = 'Normal:NoteBubble,NormalFloat:NoteBubble'
-    vim.wo[win].winblend = 0
-    vim.wo[win].wrap = false
+  close_from(#segments + 1)
+  local bottom = room
+  for i = #segments, 1, -1 do
+    local segment = segments[i]
+    bottom = bottom - segment.gap - #segment
+    show(i, segment, row_width, math.max(0, bottom), edge, #rows == 1)
   end
-  toast.reflow() -- toasts stack above the bubble
+  toast.reflow() -- toasts stack above the bubbles
 end
 
 -- Work out which file or folder we're looking at. Floats (pickers, popups) and tool windows

@@ -59,7 +59,7 @@ local function base_row()
         local border = (cfg.border and cfg.border ~= 'none' and #cfg.border > 0) and 2 or 0
         local top = type(cfg.row) == 'table' and cfg.row[false] or cfg.row
         local col = type(cfg.col) == 'table' and cfg.col[false] or cfg.col
-        local bottom = top + cfg.height - 1 + border
+        local bottom = top + cfg.height - 1 + border + (vim.w[win].rose_margin or 0)
         local right = col + cfg.width + border
         if right >= right_edge() - 3 and col < right_edge() and top <= row and bottom >= row then
           row, moved = top - 1, true
