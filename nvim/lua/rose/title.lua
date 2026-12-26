@@ -78,6 +78,21 @@ local function flow(items, width, gap)
   return rows
 end
 
+-- The latest version tag and the day it was made, or nil outside a tagged checkout.
+local release
+local function version()
+  if release == nil then
+    local dir = vim.fn.stdpath('config')
+    local function git(...)
+      local ok, job = pcall(vim.system, { 'git', '-C', dir, ... }, { text = true })
+      return ok and vim.trim(job:wait().stdout or '') or ''
+    end
+    local tag = git('describe', '--tags', '--abbrev=0')
+    release = tag ~= '' and git('for-each-ref', '--format=%(refname:short) · %(creatordate:format:%b %d, %Y)', 'refs/tags/' .. tag)
+  end
+  return release or nil
+end
+
 -- The health check in brief: all good, or which programs are missing.
 local function health(width)
   local s = require('rose.health').summary()
@@ -113,6 +128,8 @@ function M.fit(width, height, menu)
       end
       if with_menu then
         lines[#lines + 1] = {}
+        local v = version()
+        if v then vim.list_extend(lines, flow({ { { v, 'RoseTitle4' } } }, w, 1)) end
         vim.list_extend(lines, health(w))
         lines[#lines + 1] = {}
         local items = {}
